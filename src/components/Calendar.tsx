@@ -175,7 +175,14 @@ export function SingaporeCalendarGrid({
                                     : 'p-6 hover:shadow-xl hover:-translate-y-1'
                             )}
                         >
-                            <h3 className="text-xl font-bold mb-4 text-center">{monthName}</h3>
+                            <h3 className="text-xl font-bold mb-4 text-center">
+                                {monthName}
+                                {monthIndex === 11 && endDate >= `${year + 1}-01-01` && (
+                                    <span className="block text-xs font-semibold text-indigo-600 dark:text-indigo-400 mt-0.5">
+                                        + 1–7 Jan {year + 1} (New Year Week)
+                                    </span>
+                                )}
+                            </h3>
 
                             <div className="grid grid-cols-7 gap-1 text-center mb-2">
                                 {DAYS.map((day, index) => (
@@ -219,23 +226,23 @@ export function SingaporeCalendarGrid({
                                             className={cn(
                                                 'aspect-square flex items-center justify-center rounded-lg transition-colors relative group cursor-default',
                                                 isOutOfRange &&
-                                                'opacity-25 line-through cursor-not-allowed',
+                                                    'opacity-25 line-through cursor-not-allowed',
                                                 !isOutOfRange &&
-                                                isInContinuousBreak &&
-                                                'ring-2 ring-amber-400/75 ring-offset-1 ring-offset-transparent',
+                                                    isInContinuousBreak &&
+                                                    'ring-2 ring-amber-400/75 ring-offset-1 ring-offset-transparent',
                                                 !isOutOfRange &&
-                                                isWeekend &&
-                                                !isICT &&
-                                                'bg-indigo-500/5 text-indigo-700 dark:text-indigo-300',
+                                                    isWeekend &&
+                                                    !isICT &&
+                                                    'bg-indigo-500/5 text-indigo-700 dark:text-indigo-300',
                                                 !isOutOfRange && isICT
                                                     ? 'bg-cyan-500 text-white font-bold shadow-md shadow-cyan-500/25'
                                                     : !isOutOfRange && holiday
-                                                        ? 'bg-red-500 text-white font-bold shadow-md shadow-red-500/20'
-                                                        : !isOutOfRange && isOffInLieu
-                                                            ? 'bg-gradient-to-br from-amber-300 via-yellow-400 to-amber-500 text-amber-950 font-bold shadow-md shadow-amber-500/30 border border-amber-500/50'
-                                                            : !isOutOfRange && isPTO
-                                                                ? 'bg-green-500 text-white font-bold shadow-md shadow-green-500/20'
-                                                                : undefined
+                                                      ? 'bg-red-500 text-white font-bold shadow-md shadow-red-500/20'
+                                                      : !isOutOfRange && isOffInLieu
+                                                        ? 'bg-gradient-to-br from-amber-300 via-yellow-400 to-amber-500 text-amber-950 font-bold shadow-md shadow-amber-500/30 border border-amber-500/50'
+                                                        : !isOutOfRange && isPTO
+                                                          ? 'bg-green-500 text-white font-bold shadow-md shadow-green-500/20'
+                                                          : undefined
                                             )}
                                             title={
                                                 isICT
@@ -243,13 +250,13 @@ export function SingaporeCalendarGrid({
                                                         ? `NS ICT (In-Camp Training • ${holiday.name})`
                                                         : 'NS ICT (In-Camp Training)'
                                                     : holiday?.name ??
-                                                    (isOffInLieu
-                                                        ? oilLabel
-                                                        : isPTO
+                                                      (isOffInLieu
+                                                          ? oilLabel
+                                                          : isPTO
                                                             ? 'Allocated / Suggested PTO'
                                                             : isInContinuousBreak
-                                                                ? 'Part of Continuous Break'
-                                                                : undefined)
+                                                              ? 'Part of Continuous Break'
+                                                              : undefined)
                                             }
                                         >
                                             {day}
@@ -261,18 +268,122 @@ export function SingaporeCalendarGrid({
                                                                 ? `NS ICT (${holiday.name})`
                                                                 : 'NS ICT (In-Camp Training)'
                                                             : holiday
-                                                                ? holiday.name
-                                                                : isOffInLieu
-                                                                    ? oilLabel
-                                                                    : isPTO
-                                                                        ? 'Allocated PTO'
-                                                                        : 'Continuous Break'}
+                                                              ? holiday.name
+                                                              : isOffInLieu
+                                                                ? oilLabel
+                                                                : isPTO
+                                                                  ? 'Allocated PTO'
+                                                                  : 'Continuous Break'}
                                                     </div>
                                                 )}
                                         </div>
                                     );
                                 })}
                             </div>
+
+                            {/* Next 1 week after 31st December: 1 Jan 2028 – 7 Jan 2028 */}
+                            {monthIndex === 11 && endDate >= `${year + 1}-01-01` && (() => {
+                                const nextYear = year + 1;
+                                const firstDayJan = getFirstDayOfMonth(nextYear, 0);
+                                const janPaddingDays = Array.from({ length: firstDayJan }, () => null);
+                                const janWeekDays = Array.from({ length: 7 }, (_, i) => i + 1);
+
+                                return (
+                                    <div className="mt-3 pt-3 border-t border-indigo-500/20">
+                                        <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 text-center mb-2">
+                                            January {nextYear} (1–7 Jan)
+                                        </div>
+                                        <div className="grid grid-cols-7 gap-1 text-center text-sm">
+                                            {janPaddingDays.map((_, i) => (
+                                                <div key={`jan-pad-${i}`} />
+                                            ))}
+                                            {janWeekDays.map(day => {
+                                                const dateStr = `${nextYear}-01-${String(day).padStart(2, '0')}`;
+                                                const holiday = PUBLIC_HOLIDAYS_2027.find(
+                                                    h => h.date === dateStr
+                                                );
+                                                const isOffInLieu = offInLieuSet.has(dateStr);
+                                                const isPTO = !isOffInLieu && ptoSet.has(dateStr);
+                                                const isICT = ictSet.has(dateStr);
+                                                const isInContinuousBreak =
+                                                    continuousBreakDates.has(dateStr);
+                                                const date = new Date(nextYear, 0, day);
+                                                const isWeekend =
+                                                    date.getDay() === 0 || date.getDay() === 6;
+
+                                                const isPast = dateStr < startDate;
+                                                const isAfterEnd = dateStr > endDate;
+                                                const isOutOfRange = isPast || isAfterEnd;
+                                                const oilLabel =
+                                                    offInLieuLabels[dateStr] ?? 'Off-in-Lieu';
+
+                                                return (
+                                                    <div
+                                                        key={`jan-${day}`}
+                                                        className={cn(
+                                                            'aspect-square flex items-center justify-center rounded-lg transition-colors relative group cursor-default',
+                                                            isOutOfRange &&
+                                                                'opacity-25 line-through cursor-not-allowed',
+                                                            !isOutOfRange &&
+                                                                isInContinuousBreak &&
+                                                                'ring-2 ring-amber-400/75 ring-offset-1 ring-offset-transparent',
+                                                            !isOutOfRange &&
+                                                                isWeekend &&
+                                                                !isICT &&
+                                                                'bg-indigo-500/5 text-indigo-700 dark:text-indigo-300',
+                                                            !isOutOfRange && isICT
+                                                                ? 'bg-cyan-500 text-white font-bold shadow-md shadow-cyan-500/25'
+                                                                : !isOutOfRange && holiday
+                                                                  ? 'bg-red-500 text-white font-bold shadow-md shadow-red-500/20'
+                                                                  : !isOutOfRange && isOffInLieu
+                                                                    ? 'bg-gradient-to-br from-amber-300 via-yellow-400 to-amber-500 text-amber-950 font-bold shadow-md shadow-amber-500/30 border border-amber-500/50'
+                                                                    : !isOutOfRange && isPTO
+                                                                      ? 'bg-green-500 text-white font-bold shadow-md shadow-green-500/20'
+                                                                      : undefined
+                                                        )}
+                                                        title={
+                                                            isICT
+                                                                ? holiday
+                                                                    ? `NS ICT (In-Camp Training • ${holiday.name})`
+                                                                    : 'NS ICT (In-Camp Training)'
+                                                                : holiday?.name ??
+                                                                  (isOffInLieu
+                                                                      ? oilLabel
+                                                                      : isPTO
+                                                                        ? 'Allocated / Suggested PTO'
+                                                                        : isInContinuousBreak
+                                                                          ? 'Part of Continuous Break'
+                                                                          : undefined)
+                                                        }
+                                                    >
+                                                        {day}
+                                                        {(holiday ||
+                                                            isOffInLieu ||
+                                                            isPTO ||
+                                                            isICT ||
+                                                            isInContinuousBreak) &&
+                                                            !isOutOfRange && (
+                                                                <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs bg-gray-900 text-white rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-50 pointer-events-none">
+                                                                    {isICT
+                                                                        ? holiday
+                                                                            ? `NS ICT (${holiday.name})`
+                                                                            : 'NS ICT (In-Camp Training)'
+                                                                        : holiday
+                                                                          ? holiday.name
+                                                                          : isOffInLieu
+                                                                            ? oilLabel
+                                                                            : isPTO
+                                                                              ? 'Allocated PTO'
+                                                                              : 'Continuous Break'}
+                                                                </div>
+                                                            )}
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+                                );
+                            })()}
                         </div>
                     );
                 })}
@@ -796,7 +907,7 @@ export function Calendar() {
                                         Saturday Public Holidays (Off-in-Lieu)
                                     </h4>
                                     <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-800 dark:text-amber-200">
-                                        {saturdayResolution.saturdayHolidayItems.length} in 2027
+                                        {saturdayResolution.saturdayHolidayItems.length} in 2027–Jan 2028
                                     </span>
                                 </div>
                                 <p className="text-[11px] text-muted-foreground leading-snug">

@@ -24,8 +24,8 @@ export function getMaximizePTO(
     start.setHours(0, 0, 0, 0);
     const year = start.getFullYear();
 
-    // Use endDate if provided, otherwise default to end of year
-    const endOfYear = endDate ? new Date(endDate) : new Date(year, 11, 31);
+    // Use endDate if provided, otherwise default to 1 week after 31st December (Jan 7 of following year)
+    const endOfYear = endDate ? new Date(endDate) : new Date(year + 1, 0, 7);
     endOfYear.setHours(0, 0, 0, 0);
 
     const ONE_DAY_MS = 24 * 60 * 60 * 1000;
@@ -137,14 +137,14 @@ export function getMaximizePTO(
         while (curr <= endOfYear) {
             const monTime = curr.getTime();
 
-            // Gather context
+            // Gather context (including Saturday/Sunday public holidays such as 1 Jan 2028 New Year's Day)
             const holidaysInWeek: number[] = [];
             const existingPTOsInWeek: number[] = [];
 
-            for (let i = 0; i < 5; i++) {
+            for (let i = 0; i < 7; i++) {
                 const t = monTime + i * ONE_DAY_MS;
                 if (isHoliday(t)) holidaysInWeek.push(t);
-                if (selectedPTOs.has(toDateStr(t))) existingPTOsInWeek.push(t);
+                if (i < 5 && selectedPTOs.has(toDateStr(t))) existingPTOsInWeek.push(t);
             }
 
             // Inner Evaluation Logic

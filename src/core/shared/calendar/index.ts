@@ -31,7 +31,8 @@ export const PUBLIC_HOLIDAYS_2027: PublicHoliday[] = [
     { date: '2027-05-20', name: 'Vesak Day' },
     { date: '2027-08-09', name: 'National Day' },
     { date: '2027-10-28', name: 'Deepavali' },
-    { date: '2027-12-25', name: 'Christmas' }
+    { date: '2027-12-25', name: 'Christmas' },
+    { date: '2028-01-01', name: "New Year's Day (2028)" }
 ];
 
 export function parseDateYMD(dateStr: string): { year: number; month: number; day: number } {
