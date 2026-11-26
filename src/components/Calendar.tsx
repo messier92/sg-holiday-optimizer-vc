@@ -219,23 +219,23 @@ export function SingaporeCalendarGrid({
                                             className={cn(
                                                 'aspect-square flex items-center justify-center rounded-lg transition-colors relative group cursor-default',
                                                 isOutOfRange &&
-                                                    'opacity-25 line-through cursor-not-allowed',
+                                                'opacity-25 line-through cursor-not-allowed',
                                                 !isOutOfRange &&
-                                                    isInContinuousBreak &&
-                                                    'ring-2 ring-amber-400/75 ring-offset-1 ring-offset-transparent',
+                                                isInContinuousBreak &&
+                                                'ring-2 ring-amber-400/75 ring-offset-1 ring-offset-transparent',
                                                 !isOutOfRange &&
-                                                    isWeekend &&
-                                                    !isICT &&
-                                                    'bg-indigo-500/5 text-indigo-700 dark:text-indigo-300',
+                                                isWeekend &&
+                                                !isICT &&
+                                                'bg-indigo-500/5 text-indigo-700 dark:text-indigo-300',
                                                 !isOutOfRange && isICT
                                                     ? 'bg-cyan-500 text-white font-bold shadow-md shadow-cyan-500/25'
                                                     : !isOutOfRange && holiday
-                                                      ? 'bg-red-500 text-white font-bold shadow-md shadow-red-500/20'
-                                                      : !isOutOfRange && isOffInLieu
-                                                        ? 'bg-gradient-to-br from-amber-300 via-yellow-400 to-amber-500 text-amber-950 font-bold shadow-md shadow-amber-500/30 border border-amber-500/50'
-                                                        : !isOutOfRange && isPTO
-                                                          ? 'bg-green-500 text-white font-bold shadow-md shadow-green-500/20'
-                                                          : undefined
+                                                        ? 'bg-red-500 text-white font-bold shadow-md shadow-red-500/20'
+                                                        : !isOutOfRange && isOffInLieu
+                                                            ? 'bg-gradient-to-br from-amber-300 via-yellow-400 to-amber-500 text-amber-950 font-bold shadow-md shadow-amber-500/30 border border-amber-500/50'
+                                                            : !isOutOfRange && isPTO
+                                                                ? 'bg-green-500 text-white font-bold shadow-md shadow-green-500/20'
+                                                                : undefined
                                             )}
                                             title={
                                                 isICT
@@ -243,13 +243,13 @@ export function SingaporeCalendarGrid({
                                                         ? `NS ICT (In-Camp Training • ${holiday.name})`
                                                         : 'NS ICT (In-Camp Training)'
                                                     : holiday?.name ??
-                                                      (isOffInLieu
-                                                          ? oilLabel
-                                                          : isPTO
+                                                    (isOffInLieu
+                                                        ? oilLabel
+                                                        : isPTO
                                                             ? 'Allocated / Suggested PTO'
                                                             : isInContinuousBreak
-                                                              ? 'Part of Continuous Break'
-                                                              : undefined)
+                                                                ? 'Part of Continuous Break'
+                                                                : undefined)
                                             }
                                         >
                                             {day}
@@ -261,12 +261,12 @@ export function SingaporeCalendarGrid({
                                                                 ? `NS ICT (${holiday.name})`
                                                                 : 'NS ICT (In-Camp Training)'
                                                             : holiday
-                                                              ? holiday.name
-                                                              : isOffInLieu
-                                                                ? oilLabel
-                                                                : isPTO
-                                                                  ? 'Allocated PTO'
-                                                                  : 'Continuous Break'}
+                                                                ? holiday.name
+                                                                : isOffInLieu
+                                                                    ? oilLabel
+                                                                    : isPTO
+                                                                        ? 'Allocated PTO'
+                                                                        : 'Continuous Break'}
                                                     </div>
                                                 )}
                                         </div>
@@ -285,13 +285,9 @@ export function Calendar() {
     const year = 2027;
     const {
         startDate,
-        setStartDate,
         endDate,
-        setEndDate,
         duration,
         setDuration,
-        includeWeekends,
-        setIncludeWeekends,
         selectedAlgorithms,
         toggleAlgorithm,
         selectedAlgorithmIds,
@@ -602,12 +598,12 @@ export function Calendar() {
                                                     {isAlgoRunning
                                                         ? 'Running...'
                                                         : hasRes
-                                                          ? stale
-                                                              ? 'Result stale (settings changed)'
-                                                              : `${results[id]!.status.toUpperCase()} • ${results[id]!.totalCalendarDaysOff}d off`
-                                                          : meta.isExactCapable
-                                                            ? 'Exact solver'
-                                                            : 'Heuristic solver'}
+                                                            ? stale
+                                                                ? 'Result stale (settings changed)'
+                                                                : `${results[id]!.status.toUpperCase()} • ${results[id]!.totalCalendarDaysOff}d off`
+                                                            : meta.isExactCapable
+                                                                ? 'Exact solver'
+                                                                : 'Heuristic solver'}
                                                 </span>
                                             </div>
                                         </label>
@@ -722,83 +718,56 @@ export function Calendar() {
                         )}
                     </div>
 
-                    {/* Section 2B: Start Date, End Date, PTO Slider, Working/Non-Working Stats, and Saturday Public Holidays (Off-in-Lieu) */}
-                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                        <div className="space-y-6">
-                            <div className="grid grid-cols-2 gap-4">
-                                <div>
-                                    <label
-                                        htmlFor="start-date"
-                                        className="block text-sm font-semibold mb-2"
-                                    >
-                                        Start Date
-                                    </label>
-                                    <input
-                                        id="start-date"
-                                        type="date"
-                                        value={startDate}
-                                        min="2027-01-01"
-                                        max={endDate}
-                                        onChange={e => setStartDate(e.target.value)}
-                                        className="w-full px-4 py-2 rounded-lg bg-white/50 dark:bg-black/20 border border-white/20 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                                    />
-                                </div>
-                                <div>
-                                    <label
-                                        htmlFor="end-date"
-                                        className="block text-sm font-semibold mb-2"
-                                    >
-                                        End Date
-                                    </label>
-                                    <input
-                                        id="end-date"
-                                        type="date"
-                                        value={endDate}
-                                        min={startDate}
-                                        max="2027-12-31"
-                                        onChange={e => setEndDate(e.target.value)}
-                                        className="w-full px-4 py-2 rounded-lg bg-white/50 dark:bg-black/20 border border-white/20 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                                    />
-                                </div>
-                            </div>
-                            <div>
-                                <div className="flex items-center justify-between mb-2">
-                                    <label
-                                        htmlFor="duration-slider"
-                                        className="text-sm font-semibold"
-                                    >
-                                        Total PTO Days
-                                    </label>
-                                    <span className="text-xl font-bold text-indigo-600 dark:text-indigo-400">
+                    {/* Section 2B: Annual PTO Allowance Slider and Saturday Public Holidays (Off-in-Lieu) */}
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div className="p-6 rounded-2xl bg-white/60 dark:bg-black/25 border border-indigo-500/20 shadow-sm flex flex-col justify-between space-y-5">
+                            <div className="space-y-4">
+                                <div className="flex items-center justify-between">
+                                    <div>
+                                        <label
+                                            htmlFor="duration-slider"
+                                            className="text-base font-bold text-foreground block"
+                                        >
+                                            Total PTO Days
+                                        </label>
+                                        <span className="text-xs text-muted-foreground">
+                                            Annual Paid Time Off allowance for 2027
+                                        </span>
+                                    </div>
+                                    <span className="text-2xl font-extrabold text-indigo-600 dark:text-indigo-400">
                                         {duration} days
                                     </span>
                                 </div>
-                                {creditedOilCount > 0 && (
-                                    <div className="flex items-center justify-between mb-2 text-sm">
-                                        <span className="text-muted-foreground">
-                                            Credited Off-in-Lieu (PTO pool):
+
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                                    <div className="p-2.5 rounded-xl bg-white/70 dark:bg-black/30 border border-white/15">
+                                        <span className="text-muted-foreground block">
+                                            Required PTO (ranges)
                                         </span>
-                                        <span className="font-semibold text-amber-600 dark:text-amber-400">
-                                            +{creditedOilCount} day{creditedOilCount > 1 ? 's' : ''}
+                                        <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400">
+                                            {requiredWorkingDaysCount} days
                                         </span>
                                     </div>
-                                )}
-                                <div className="flex items-center justify-between mb-2 text-sm">
-                                    <span className="text-muted-foreground">
-                                        Required PTO (from ranges):
-                                    </span>
-                                    <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                                        {requiredWorkingDaysCount} days
-                                    </span>
+                                    <div className="p-2.5 rounded-xl bg-white/70 dark:bg-black/30 border border-white/15">
+                                        <span className="text-muted-foreground block">
+                                            Credited Off-in-Lieu
+                                        </span>
+                                        <span className="text-sm font-bold text-amber-600 dark:text-amber-400">
+                                            +{creditedOilCount} day{creditedOilCount === 1 ? '' : 's'}
+                                        </span>
+                                    </div>
+                                    <div className="p-2.5 rounded-xl bg-white/70 dark:bg-black/30 border border-white/15">
+                                        <span className="text-muted-foreground block">
+                                            Available for suggestions
+                                        </span>
+                                        <span className="text-sm font-bold text-green-600 dark:text-green-400">
+                                            {remainingPTO} days
+                                        </span>
+                                    </div>
                                 </div>
-                                <div className="flex items-center justify-between mb-2 text-sm">
-                                    <span className="text-muted-foreground">
-                                        Available for suggestions:
-                                    </span>
-                                    <span className="font-semibold text-green-600 dark:text-green-400">
-                                        {remainingPTO} days
-                                    </span>
-                                </div>
+                            </div>
+
+                            <div>
                                 <input
                                     id="duration-slider"
                                     type="range"
@@ -806,108 +775,20 @@ export function Calendar() {
                                     max="30"
                                     value={duration}
                                     onChange={e => setDuration(Number(e.target.value))}
-                                    className="w-full h-2 bg-neutral-200 dark:bg-zinc-700 rounded-lg appearance-none cursor-pointer accent-indigo-600 dark:accent-indigo-500"
+                                    className="w-full h-2.5 bg-neutral-200 dark:bg-zinc-700 rounded-lg appearance-none cursor-pointer accent-indigo-600 dark:accent-indigo-500"
                                 />
-                                <div className="flex justify-between mt-1 text-xs text-muted-foreground">
+                                <div className="flex justify-between mt-1.5 text-xs text-muted-foreground font-medium">
                                     <span>0 days</span>
                                     <span>7 days</span>
                                     <span>14 days</span>
+                                    <span>21 days</span>
                                     <span>30 days</span>
                                 </div>
                             </div>
                         </div>
 
-                        <div className="bg-white/40 dark:bg-black/20 rounded-xl p-6 border border-white/10 flex flex-col justify-center space-y-4">
-                            {(() => {
-                                const calDays = buildCalendarDays(
-                                    startDate,
-                                    endDate,
-                                    PUBLIC_HOLIDAYS_2027,
-                                    rules.restrictions,
-                                    rules.ict,
-                                    rules.saturdayHolidays
-                                );
-                                const ptoSet = new Set(displayedPTODates);
-                                const oilSet = new Set(displayedOffInLieuDates);
-                                const ictSet = new Set(displayedICTDates);
-
-                                let working = 0;
-                                let nonWorking = 0;
-
-                                for (const d of calDays) {
-                                    if (!includeWeekends && d.isWeekend) {
-                                        continue;
-                                    }
-                                    if (
-                                        d.isWeekend ||
-                                        d.isPublicHoliday ||
-                                        d.isFixedOffInLieu ||
-                                        oilSet.has(d.date) ||
-                                        ptoSet.has(d.date) ||
-                                        ictSet.has(d.date)
-                                    ) {
-                                        nonWorking++;
-                                    } else {
-                                        working++;
-                                    }
-                                }
-
-                                return (
-                                    <>
-                                        <div className="flex justify-between items-center border-b border-indigo-500/20 pb-2">
-                                            <span className="text-muted-foreground">
-                                                Working Days
-                                            </span>
-                                            <span className="text-2xl font-bold">{working}</span>
-                                        </div>
-                                        <div className="flex justify-between items-center pt-2">
-                                            <span className="text-muted-foreground">
-                                                Non-Working Days
-                                            </span>
-                                            <span className="text-2xl font-bold text-indigo-500">
-                                                {nonWorking}
-                                            </span>
-                                        </div>
-
-                                        {displayedOffInLieuDates.length > 0 && (
-                                            <div className="flex justify-between items-center pt-1 text-xs">
-                                                <span className="text-amber-700 dark:text-amber-300 font-semibold">
-                                                    Off-in-Lieu Days Active
-                                                </span>
-                                                <span className="font-bold text-amber-600 dark:text-amber-400">
-                                                    {displayedOffInLieuDates.length}
-                                                </span>
-                                            </div>
-                                        )}
-
-                                        <div className="flex items-center justify-center gap-2 mt-4 pt-2 border-t border-white/10">
-                                            <input
-                                                type="checkbox"
-                                                id="include-weekends"
-                                                checked={includeWeekends}
-                                                onChange={e =>
-                                                    setIncludeWeekends(e.target.checked)
-                                                }
-                                                className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
-                                            />
-                                            <label
-                                                htmlFor="include-weekends"
-                                                className="text-xs text-muted-foreground cursor-pointer select-none"
-                                            >
-                                                Include Weekends
-                                            </label>
-                                        </div>
-
-                                        <div className="text-[10px] text-center text-muted-foreground/50 mt-1">
-                                            (From {startDate} to {endDate})
-                                        </div>
-                                    </>
-                                );
-                            })()}
-                        </div>
-
                         {/* Saturday Public Holidays (Off-in-Lieu) Container */}
-                        <div className="bg-amber-500/5 dark:bg-amber-500/10 rounded-xl p-5 border border-amber-500/30 flex flex-col justify-between space-y-3">
+                        <div className="bg-amber-500/5 dark:bg-amber-500/10 rounded-2xl p-6 border border-amber-500/30 shadow-sm flex flex-col justify-between space-y-3">
                             <div>
                                 <div className="flex items-center justify-between gap-2 mb-1">
                                     <h4 className="text-sm font-bold text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
@@ -929,7 +810,7 @@ export function Calendar() {
                                     const isCreditOil = item.mode === 'credit_oil';
                                     const nextWorkDow =
                                         new Date(`${item.nextWorkingDay}T00:00:00Z`).getUTCDay() ===
-                                        1
+                                            1
                                             ? 'Mon'
                                             : 'Tue';
 

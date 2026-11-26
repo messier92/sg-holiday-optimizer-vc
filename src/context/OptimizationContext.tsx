@@ -31,7 +31,7 @@ export type AppRoute =
     | '/algorithms/genetic'
     | '/algorithms/compare';
 
-const STORAGE_KEY = 'sg_ph_optimizer_2027_state_v6';
+const STORAGE_KEY = 'sg_ph_optimizer_2027_state_v7';
 
 interface PersistedState {
     startDate: string;
@@ -138,8 +138,8 @@ function loadPersistedState(): Partial<PersistedState> | null {
 export function OptimizationProvider({ children }: { children: ReactNode }) {
     const saved = useMemo(() => loadPersistedState(), []);
 
-    const [startDate, setStartDateState] = useState<string>(saved?.startDate ?? '2027-01-01');
-    const [endDate, setEndDateState] = useState<string>(saved?.endDate ?? '2027-12-31');
+    const [startDate, setStartDateState] = useState<string>('2027-01-01');
+    const [endDate, setEndDateState] = useState<string>('2027-12-31');
     const [duration, setDurationState] = useState<number>(saved?.duration ?? 7);
     const [includeWeekends, setIncludeWeekends] = useState<boolean>(
         saved?.includeWeekends ?? true

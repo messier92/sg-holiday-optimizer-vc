@@ -326,27 +326,27 @@ export function OptimizationRulesPanel() {
 
     return (
         <div className="mt-6 space-y-6">
-            {/* Prominent, always-visible D. Date Restrictions Widget (replaces Manual PTO) */}
-            <div className="p-5 md:p-6 rounded-2xl bg-gradient-to-br from-emerald-500/10 via-indigo-500/5 to-rose-500/10 border-2 border-indigo-500/30 shadow-md space-y-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
+            {/* Prominent, always-visible Date Restrictions Widget (replaces Start/End Date Range & Manual PTO) */}
+            <div className="p-6 md:p-7 rounded-3xl bg-gradient-to-br from-indigo-500/15 via-emerald-500/10 to-rose-500/15 border-2 border-indigo-500/45 shadow-lg ring-1 ring-indigo-500/20 space-y-5">
+                <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-indigo-500/20">
                     <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="text-sm md:text-base font-extrabold text-indigo-700 dark:text-indigo-300 uppercase tracking-wider">
-                                D. Date Restrictions (Eligible Working Days Only)
-                            </h3>
-                            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
-                                Lock Required PTO or Block Prohibited Ranges
+                        <div className="flex flex-wrap items-center gap-2.5">
+                            <span className="px-2.5 py-1 rounded-lg text-xs font-extrabold uppercase tracking-wider bg-indigo-600 text-white shadow-sm">
+                                Primary Date Controls
                             </span>
+                            <h3 className="text-base md:text-xl font-extrabold text-indigo-800 dark:text-indigo-200 tracking-tight">
+                                Date Restrictions (Required & Prohibited Date Ranges)
+                            </h3>
                         </div>
-                        <p className="text-xs text-muted-foreground mt-1">
-                            Add mandatory PTO date ranges you want to lock in, or prohibited date ranges where PTO cannot be allocated. Weekends and Singapore public holidays never consume PTO.
+                        <p className="text-xs md:text-sm text-muted-foreground mt-1.5 max-w-3xl">
+                            Lock in mandatory PTO date ranges you must take, or block prohibited date ranges where PTO cannot be allocated across 2027. Weekends and Singapore public holidays never consume PTO.
                         </p>
                     </div>
-                    <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
-                        <span className="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
+                        <span className="px-3 py-1.5 rounded-xl bg-emerald-500/20 text-emerald-800 dark:text-emerald-200 border border-emerald-500/40 shadow-sm">
                             {requiredDateRanges.length} Required Range(s)
                         </span>
-                        <span className="px-2.5 py-1 rounded-lg bg-red-500/15 text-red-700 dark:text-red-300 border border-red-500/30">
+                        <span className="px-3 py-1.5 rounded-xl bg-red-500/20 text-red-800 dark:text-red-200 border border-red-500/40 shadow-sm">
                             {rules.restrictions.prohibitedDateRanges.length} Prohibited Range(s)
                         </span>
                     </div>

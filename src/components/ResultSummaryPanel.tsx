@@ -8,7 +8,122 @@ import {
     ShieldCheck,
     TrendingUp
 } from 'lucide-react';
-import type { OptimizationResult } from '@/core';
+import { useOptimization } from '@/context/OptimizationContext';
+import {
+    PUBLIC_HOLIDAYS_2027,
+    buildCalendarDays,
+    type OptimizationResult
+} from '@/core';
+
+export function WorkingDaysSummaryCard({
+    ptoDates,
+    offInLieuDates = [],
+    ictDates = []
+}: {
+    ptoDates: string[];
+    offInLieuDates?: string[];
+    ictDates?: string[];
+}) {
+    const { startDate, endDate, includeWeekends, setIncludeWeekends, rules } = useOptimization();
+
+    const calDays = buildCalendarDays(
+        startDate,
+        endDate,
+        PUBLIC_HOLIDAYS_2027,
+        rules.restrictions,
+        rules.ict,
+        rules.saturdayHolidays
+    );
+    const ptoSet = new Set(ptoDates);
+    const oilSet = new Set(offInLieuDates);
+    const ictSet = new Set(ictDates);
+
+    let working = 0;
+    let nonWorking = 0;
+
+    for (const d of calDays) {
+        if (!includeWeekends && d.isWeekend) {
+            continue;
+        }
+        if (
+            d.isWeekend ||
+            d.isPublicHoliday ||
+            d.isFixedOffInLieu ||
+            oilSet.has(d.date) ||
+            ptoSet.has(d.date) ||
+            ictSet.has(d.date)
+        ) {
+            nonWorking++;
+        } else {
+            working++;
+        }
+    }
+
+    const prohibitedRanges = rules.restrictions.prohibitedDateRanges ?? [];
+    const prohibitedSummary =
+        prohibitedRanges.length > 0
+            ? ` • Prohibited: ${prohibitedRanges
+                  .map(r =>
+                      r.label
+                          ? `${r.startDate} to ${r.endDate} (${r.label})`
+                          : `${r.startDate} to ${r.endDate}`
+                  )
+                  .join(', ')}`
+            : '';
+
+    return (
+        <div className="bg-white/60 dark:bg-black/25 rounded-2xl p-5 border border-white/15 flex flex-col justify-center space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="flex justify-between items-center p-3 rounded-xl bg-white/50 dark:bg-black/20 border border-indigo-500/15">
+                    <span className="text-xs md:text-sm font-medium text-muted-foreground">
+                        Working Days
+                    </span>
+                    <span className="text-2xl font-bold">{working}</span>
+                </div>
+                <div className="flex justify-between items-center p-3 rounded-xl bg-white/50 dark:bg-black/20 border border-indigo-500/15">
+                    <span className="text-xs md:text-sm font-medium text-muted-foreground">
+                        Non-Working Days
+                    </span>
+                    <span className="text-2xl font-bold text-indigo-500">{nonWorking}</span>
+                </div>
+            </div>
+
+            {offInLieuDates.length > 0 && (
+                <div className="flex justify-between items-center px-3 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/25 text-xs">
+                    <span className="text-amber-800 dark:text-amber-300 font-semibold">
+                        Off-in-Lieu Days Active
+                    </span>
+                    <span className="font-bold text-amber-700 dark:text-amber-300">
+                        {offInLieuDates.length}
+                    </span>
+                </div>
+            )}
+
+            <div className="flex flex-col items-center justify-center pt-2 border-t border-white/10 space-y-1">
+                <div className="flex items-center justify-center gap-2">
+                    <input
+                        type="checkbox"
+                        id={`include-weekends-${ptoDates.length}-${ictDates.length}`}
+                        checked={includeWeekends}
+                        onChange={e => setIncludeWeekends(e.target.checked)}
+                        className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                    />
+                    <label
+                        htmlFor={`include-weekends-${ptoDates.length}-${ictDates.length}`}
+                        className="text-xs text-muted-foreground cursor-pointer select-none font-medium"
+                    >
+                        Include Weekends
+                    </label>
+                </div>
+
+                <div className="text-xs text-center text-muted-foreground/80">
+                    (From {startDate} to {endDate}
+                    {prohibitedSummary})
+                </div>
+            </div>
+        </div>
+    );
+}
 
 function formatCategoryLabel(cat: string): string {
     if (!cat || cat === 'Uncategorized') return 'Uncategorized (< min duration)';
@@ -127,6 +242,13 @@ export function ResultSummaryPanel({
                     ))}
                 </div>
             )}
+
+            {/* Total Working Days & Non-Working Days Summary Card (with Include Weekends & Prohibited Ranges) */}
+            <WorkingDaysSummaryCard
+                ptoDates={result.selectedPTODates}
+                offInLieuDates={result.selectedOffInLieuDates}
+                ictDates={result.selectedICTDates}
+            />
 
             {/* Optimization Statistics Cards */}
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">

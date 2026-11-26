@@ -12,7 +12,7 @@ import { useOptimization, type AppRoute } from '@/context/OptimizationContext';
 import { ALGORITHM_METADATA, type AlgorithmId } from '@/core';
 import { SingleAlgorithmConfigCard } from './AlgorithmSpecificWidgets';
 import { SingaporeCalendarGrid } from './Calendar';
-import { ResultSummaryPanel } from './ResultSummaryPanel';
+import { ResultSummaryPanel, WorkingDaysSummaryCard } from './ResultSummaryPanel';
 
 export function AlgorithmPage({ algorithmId }: { algorithmId: AlgorithmId }) {
     const {
@@ -241,14 +241,6 @@ export function AlgorithmPage({ algorithmId }: { algorithmId: AlgorithmId }) {
                     <div className="p-4 rounded-2xl bg-white/60 dark:bg-white/5 border border-white/20 space-y-3 text-xs">
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                             <div className="p-2.5 rounded-xl bg-white/50 dark:bg-black/20 border border-white/10">
-                                <span className="text-muted-foreground block">Start Date</span>
-                                <span className="font-bold text-sm">{startDate}</span>
-                            </div>
-                            <div className="p-2.5 rounded-xl bg-white/50 dark:bg-black/20 border border-white/10">
-                                <span className="text-muted-foreground block">End Date</span>
-                                <span className="font-bold text-sm">{endDate}</span>
-                            </div>
-                            <div className="p-2.5 rounded-xl bg-white/50 dark:bg-black/20 border border-white/10">
                                 <span className="text-muted-foreground block">PTO Allowance</span>
                                 <span className="font-bold text-sm text-indigo-600 dark:text-indigo-400">
                                     {duration} days
@@ -258,6 +250,18 @@ export function AlgorithmPage({ algorithmId }: { algorithmId: AlgorithmId }) {
                                 <span className="text-muted-foreground block">Available PTO</span>
                                 <span className="font-bold text-sm text-emerald-600 dark:text-emerald-400">
                                     {availablePTO} days ({rules.allocation.reservePTODays} reserved)
+                                </span>
+                            </div>
+                            <div className="p-2.5 rounded-xl bg-white/50 dark:bg-black/20 border border-white/10">
+                                <span className="text-muted-foreground block">Required Ranges</span>
+                                <span className="font-bold text-sm text-emerald-600 dark:text-emerald-400">
+                                    {(rules.restrictions.requiredDateRanges ?? []).length} range(s)
+                                </span>
+                            </div>
+                            <div className="p-2.5 rounded-xl bg-white/50 dark:bg-black/20 border border-white/10">
+                                <span className="text-muted-foreground block">Prohibited Ranges</span>
+                                <span className="font-bold text-sm text-red-600 dark:text-red-400">
+                                    {rules.restrictions.prohibitedDateRanges.length} range(s)
                                 </span>
                             </div>
                         </div>
@@ -299,7 +303,7 @@ export function AlgorithmPage({ algorithmId }: { algorithmId: AlgorithmId }) {
                 </div>
             </div>
 
-            {/* 8–13. Results Summary, Selected PTO, Days Off, Qualifying Breaks, Distribution, Constraint Validation */}
+            {/* 8–13. Results Summary, Working/Non-Working Days, Selected PTO, Days Off, Qualifying Breaks, Distribution, Constraint Validation */}
             {result ? (
                 <ResultSummaryPanel
                     result={result}
@@ -307,15 +311,22 @@ export function AlgorithmPage({ algorithmId }: { algorithmId: AlgorithmId }) {
                     onReRun={() => void runSingleAlgorithm(algorithmId)}
                 />
             ) : (
-                <div className="p-8 rounded-2xl bg-white/40 dark:bg-white/5 border border-dashed border-indigo-500/30 text-center space-y-3">
-                    <CalendarIcon className="w-8 h-8 text-indigo-500 mx-auto" />
-                    <h3 className="text-base font-bold">
-                        No {meta.shortName} Optimization Run Yet
-                    </h3>
-                    <p className="text-xs text-muted-foreground max-w-md mx-auto">
-                        Click &ldquo;Run Optimization&rdquo; above to execute {meta.name} on the
-                        Singapore 2027 calendar using the shared ruleset.
-                    </p>
+                <div className="space-y-4">
+                    <WorkingDaysSummaryCard
+                        ptoDates={displayedPTO}
+                        offInLieuDates={displayedOffInLieu}
+                        ictDates={displayedICT}
+                    />
+                    <div className="p-8 rounded-2xl bg-white/40 dark:bg-white/5 border border-dashed border-indigo-500/30 text-center space-y-3">
+                        <CalendarIcon className="w-8 h-8 text-indigo-500 mx-auto" />
+                        <h3 className="text-base font-bold">
+                            No {meta.shortName} Optimization Run Yet
+                        </h3>
+                        <p className="text-xs text-muted-foreground max-w-md mx-auto">
+                            Click &ldquo;Run Optimization&rdquo; above to execute {meta.name} on the
+                            Singapore 2027 calendar using the shared ruleset.
+                        </p>
+                    </div>
                 </div>
             )}
 
