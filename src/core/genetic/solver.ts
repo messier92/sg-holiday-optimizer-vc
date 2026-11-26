@@ -55,7 +55,8 @@ export async function solveWithGenetic(options: SolverOptions<GeneticConfig>): P
         input.endDate,
         input.publicHolidays,
         input.rules.restrictions,
-        input.rules.ict
+        input.rules.ict,
+        input.rules.saturdayHolidays
     );
     const candidateICTSchedules = generateCandidateICTSchedules(baseCalendarDays, input);
 

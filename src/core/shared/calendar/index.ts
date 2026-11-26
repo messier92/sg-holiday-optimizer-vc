@@ -9,6 +9,8 @@ import type {
     ICTPeriod,
     ICTRules,
     PublicHoliday,
+    SaturdayHolidayConfigMap,
+    SaturdayHolidayMode,
     SharedOptimizationInput,
     SharedOptimizationRules
 } from '../types/index.ts';
@@ -96,6 +98,176 @@ export function isDateInFixedICTPeriod(dateStr: string, ictRules?: ICTRules): bo
     return false;
 }
 
+export interface SaturdayHolidayResolutionItem {
+    date: string;
+    name: string;
+    nextWorkingDay: string;
+    mode: SaturdayHolidayMode;
+}
+
+/**
+ * Resolves all public holidays that fall on a Saturday, computing their next working day
+ * replacement date (typically Monday, or Tuesday if Monday is already a public holiday)
+ * and separating 'next_working_day' fixed replacements from 'credit_oil' pool credits.
+ */
+export function resolveSaturdayHolidays(
+    publicHolidays: PublicHoliday[] = PUBLIC_HOLIDAYS_2027,
+    saturdayHolidays?: SaturdayHolidayConfigMap
+): {
+    saturdayHolidayItems: SaturdayHolidayResolutionItem[];
+    fixedOffInLieuMap: Map<string, string>; // replacementDateStr -> original Saturday holiday name
+    creditedOffInLieuHolidays: Array<{ earnDate: string; name: string }>;
+} {
+    const holidaySet = new Set(publicHolidays.map(h => h.date));
+    const claimedReplacementDates = new Set<string>();
+    const saturdayHolidayItems: SaturdayHolidayResolutionItem[] = [];
+    const fixedOffInLieuMap = new Map<string, string>();
+    const creditedOffInLieuHolidays: Array<{ earnDate: string; name: string }> = [];
+
+    const sortedHolidays = [...publicHolidays].sort((a, b) => a.date.localeCompare(b.date));
+
+    for (const h of sortedHolidays) {
+        const ms = dateToUTCMs(h.date);
+        const dow = new Date(ms).getUTCDay();
+        if (dow !== 6) continue; // Only Saturday public holidays
+
+        // Find following working day (skipping weekends, existing public holidays, and already-claimed replacements)
+        let candidate = addCalendarDays(h.date, 1);
+        for (let step = 0; step < 14; step++) {
+            const cDow = new Date(dateToUTCMs(candidate)).getUTCDay();
+            const isWknd = cDow === 0 || cDow === 6;
+            if (!isWknd && !holidaySet.has(candidate) && !claimedReplacementDates.has(candidate)) {
+                break;
+            }
+            candidate = addCalendarDays(candidate, 1);
+        }
+
+        const mode: SaturdayHolidayMode = saturdayHolidays?.[h.date] ?? 'none';
+        saturdayHolidayItems.push({
+            date: h.date,
+            name: h.name,
+            nextWorkingDay: candidate,
+            mode
+        });
+
+        if (mode === 'next_working_day') {
+            claimedReplacementDates.add(candidate);
+            fixedOffInLieuMap.set(candidate, `${h.name} (Off-in-Lieu)`);
+        } else if (mode === 'credit_oil') {
+            creditedOffInLieuHolidays.push({
+                earnDate: h.date,
+                name: h.name
+            });
+        }
+    }
+
+    return {
+        saturdayHolidayItems,
+        fixedOffInLieuMap,
+        creditedOffInLieuHolidays
+    };
+}
+
+/**
+ * Partitions a set of allocated leave working dates into Credited Off-in-Lieu dates (shaded gold)
+ * and Regular PTO dates (shaded green), prioritising using Off-in-Lieu credits first on eligible
+ * dates strictly after each Saturday public holiday has passed (d > earnDate).
+ */
+export function partitionLeaveIntoOffInLieuAndPTO(
+    allocatedLeaveDates: Iterable<string>,
+    publicHolidays: PublicHoliday[] = PUBLIC_HOLIDAYS_2027,
+    saturdayHolidays?: SaturdayHolidayConfigMap
+): {
+    creditedOILDates: string[];
+    regularPTODates: string[];
+} {
+    const sortedDates = Array.from(new Set(allocatedLeaveDates)).sort();
+    const { creditedOffInLieuHolidays } = resolveSaturdayHolidays(publicHolidays, saturdayHolidays);
+    if (creditedOffInLieuHolidays.length === 0 || sortedDates.length === 0) {
+        return {
+            creditedOILDates: [],
+            regularPTODates: sortedDates
+        };
+    }
+
+    const usedIndices = new Set<number>();
+    const creditedOILDates: string[] = [];
+
+    for (const credit of creditedOffInLieuHolidays) {
+        for (let j = 0; j < sortedDates.length; j++) {
+            if (!usedIndices.has(j) && sortedDates[j] > credit.earnDate) {
+                usedIndices.add(j);
+                creditedOILDates.push(sortedDates[j]);
+                break;
+            }
+        }
+    }
+
+    const regularPTODates = sortedDates.filter((_, idx) => !usedIndices.has(idx));
+    return {
+        creditedOILDates: creditedOILDates.sort(),
+        regularPTODates
+    };
+}
+
+/**
+ * Computes how many credited Saturday Off-in-Lieu days can be matched to eligible allowed working days
+ * strictly after each Saturday public holiday has passed (d > earnDate).
+ */
+export function computeUsableCreditedOIL(
+    calendarDays: CalendarDay[],
+    rules: SharedOptimizationRules,
+    publicHolidays: PublicHoliday[] = PUBLIC_HOLIDAYS_2027,
+    selectedICTDates?: Iterable<string>
+): {
+    usableCreditedOILCount: number;
+    usableEarnDates: string[];
+    countEarnedOILBeforeDate: (dateStr: string) => number;
+} {
+    const { creditedOffInLieuHolidays } = resolveSaturdayHolidays(
+        publicHolidays,
+        rules.saturdayHolidays
+    );
+    if (creditedOffInLieuHolidays.length === 0) {
+        return {
+            usableCreditedOILCount: 0,
+            usableEarnDates: [],
+            countEarnedOILBeforeDate: () => 0
+        };
+    }
+
+    const ictSet = new Set<string>(selectedICTDates ?? []);
+    const allowedWorkingDates = calendarDays
+        .filter(d => isWorkingDayAllowedForPTO(d, rules, ictSet))
+        .map(d => d.date)
+        .sort();
+
+    const usedWorkIndices = new Set<number>();
+    const usableEarnDates: string[] = [];
+
+    for (const credit of creditedOffInLieuHolidays) {
+        for (let j = 0; j < allowedWorkingDates.length; j++) {
+            if (!usedWorkIndices.has(j) && allowedWorkingDates[j] > credit.earnDate) {
+                usedWorkIndices.add(j);
+                usableEarnDates.push(credit.earnDate);
+                break;
+            }
+        }
+    }
+
+    return {
+        usableCreditedOILCount: usableEarnDates.length,
+        usableEarnDates,
+        countEarnedOILBeforeDate: (dateStr: string) => {
+            let c = 0;
+            for (const ed of usableEarnDates) {
+                if (dateStr > ed) c++;
+            }
+            return c;
+        }
+    };
+}
+
 /**
  * Builds the chronological array of CalendarDay objects from startDate to endDate (inclusive).
  */
@@ -104,7 +276,8 @@ export function buildCalendarDays(
     endDate: string,
     publicHolidays: PublicHoliday[] = PUBLIC_HOLIDAYS_2027,
     restrictions?: DateRestrictions,
-    ictRules?: ICTRules
+    ictRules?: ICTRules,
+    saturdayHolidays?: SaturdayHolidayConfigMap
 ): CalendarDay[] {
     if (!startDate || !endDate || startDate > endDate) {
         return [];
@@ -114,6 +287,8 @@ export function buildCalendarDays(
     for (const h of publicHolidays) {
         holidayMap.set(h.date, h.name);
     }
+
+    const { fixedOffInLieuMap } = resolveSaturdayHolidays(publicHolidays, saturdayHolidays);
 
     const blackoutSet = new Set<string>(restrictions?.blackoutDates ?? []);
     const requiredSet = new Set<string>(restrictions?.requiredPTODates ?? []);
@@ -133,7 +308,9 @@ export function buildCalendarDays(
         const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
         const holidayName = holidayMap.get(dateStr);
         const isPublicHoliday = holidayName !== undefined;
-        const isFixedOff = isWeekend || isPublicHoliday;
+        const offInLieuFromHoliday = fixedOffInLieuMap.get(dateStr);
+        const isFixedOffInLieu = offInLieuFromHoliday !== undefined;
+        const isFixedOff = isWeekend || isPublicHoliday || isFixedOffInLieu;
         const isEligibleWorkingDay = !isFixedOff;
 
         const isBlackout =
@@ -152,6 +329,8 @@ export function buildCalendarDays(
             isWeekend,
             isPublicHoliday,
             holidayName,
+            isFixedOffInLieu,
+            offInLieuFromHoliday,
             isFixedOff,
             isEligibleWorkingDay,
             workingDayIndex: isEligibleWorkingDay ? workingDayCounter++ : -1,
@@ -164,7 +343,6 @@ export function buildCalendarDays(
     }
 
     // Populate adjacency flags on eligible working days
-    // Also check one calendar day before startDate and one calendar day after endDate for holiday/weekend adjacency
     for (let i = 0; i < days.length; i++) {
         const day = days[i];
         if (!day.isEligibleWorkingDay) continue;
@@ -174,8 +352,14 @@ export function buildCalendarDays(
         const prevDow = (day.dayOfWeek + 6) % 7;
         const nextDow = (day.dayOfWeek + 1) % 7;
 
-        const prevIsHoliday = i > 0 ? days[i - 1].isPublicHoliday : holidayMap.has(prevDateStr);
-        const nextIsHoliday = i < days.length - 1 ? days[i + 1].isPublicHoliday : holidayMap.has(nextDateStr);
+        const prevIsHoliday =
+            i > 0
+                ? days[i - 1].isPublicHoliday || !!days[i - 1].isFixedOffInLieu
+                : holidayMap.has(prevDateStr) || fixedOffInLieuMap.has(prevDateStr);
+        const nextIsHoliday =
+            i < days.length - 1
+                ? days[i + 1].isPublicHoliday || !!days[i + 1].isFixedOffInLieu
+                : holidayMap.has(nextDateStr) || fixedOffInLieuMap.has(nextDateStr);
 
         const prevIsWeekend = i > 0 ? days[i - 1].isWeekend : prevDow === 0 || prevDow === 6;
         const nextIsWeekend = i < days.length - 1 ? days[i + 1].isWeekend : nextDow === 0 || nextDow === 6;
@@ -342,7 +526,7 @@ export function analyzeBreaks(
                 ictDates.push(cur.date);
             } else if (cur.isEligibleWorkingDay && ptoSet.has(cur.date)) {
                 ptoDates.push(cur.date);
-            } else if (cur.isPublicHoliday) {
+            } else if (cur.isPublicHoliday || cur.isFixedOffInLieu) {
                 publicHolidayDays++;
             } else if (cur.isWeekend) {
                 weekendDays++;
@@ -659,9 +843,16 @@ export function generateCandidateICTSchedules(
 
     // How many additional allowed working days can ICT cover without starving required PTO budget?
     const availablePTO = Math.max(0, ptoAllowance - rules.allocation.reservePTODays);
+    const { usableCreditedOILCount } = computeUsableCreditedOIL(
+        calendarDays,
+        rules,
+        input.publicHolidays,
+        fixedDateSet
+    );
+    const effectiveAvailableLeave = availablePTO + usableCreditedOILCount;
     const minPTORequired = rules.allocation.allowUnusedPTO
         ? rules.allocation.minPTOToAllocate
-        : availablePTO;
+        : effectiveAvailableLeave;
     let remainingAllowedWorkingDays = 0;
     for (let i = 0; i < N; i++) {
         if (!fixedDateSet.has(calendarDays[i].date) && isWorkingDayAllowedForPTO(calendarDays[i], rules)) {

@@ -1,12 +1,14 @@
 import {
     analyzeBreaks,
     buildCalendarDays,
+    computeUsableCreditedOIL,
     diffCalendarDays,
     extractICTPeriods,
     generateCandidateICTSchedules,
     getMaxConsecutivePTORun,
     isDateInProhibitedRange,
     isWorkingDayAllowedForPTO,
+    partitionLeaveIntoOffInLieuAndPTO,
     type CandidateBreakInterval
 } from '../calendar/index.ts';
 import type {
@@ -20,6 +22,8 @@ export interface FeasibilityCheck {
     feasible: boolean;
     reasons: string[];
     availablePTO: number;
+    usableCreditedOILCount: number;
+    effectiveAvailableLeave: number;
     requiredEligibleDates: string[];
     availableICT: number;
     fixedICTDates: string[];
@@ -36,22 +40,32 @@ export function checkUpfrontFeasibility(
     const { startDate, endDate, ptoAllowance, publicHolidays, rules } = input;
     const days =
         calendarDays ??
-        buildCalendarDays(startDate, endDate, publicHolidays, rules.restrictions, rules.ict);
+        buildCalendarDays(
+            startDate,
+            endDate,
+            publicHolidays,
+            rules.restrictions,
+            rules.ict,
+            rules.saturdayHolidays
+        );
 
     if (!startDate || !endDate || startDate > endDate || days.length === 0) {
         reasons.push('Selected date range is invalid or empty.');
     }
 
     const availablePTO = Math.max(0, ptoAllowance - rules.allocation.reservePTODays);
+    const { usableCreditedOILCount } = computeUsableCreditedOIL(days, rules, publicHolidays);
+    const effectiveAvailableLeave = availablePTO + usableCreditedOILCount;
+
     if (rules.allocation.reservePTODays > ptoAllowance) {
         reasons.push(
             `Reserved PTO days (${rules.allocation.reservePTODays}) exceed total PTO allowance (${ptoAllowance}).`
         );
     }
 
-    if (rules.allocation.minPTOToAllocate > availablePTO) {
+    if (rules.allocation.minPTOToAllocate > effectiveAvailableLeave) {
         reasons.push(
-            `Minimum PTO to allocate (${rules.allocation.minPTOToAllocate}) exceeds available PTO (${availablePTO}).`
+            `Minimum PTO to allocate (${rules.allocation.minPTOToAllocate}) exceeds available leave pool (${effectiveAvailableLeave}).`
         );
     }
 
@@ -116,9 +130,9 @@ export function checkUpfrontFeasibility(
 
     const requiredEligibleDates = Array.from(requiredEligibleSet).sort();
 
-    if (requiredEligibleDates.length > availablePTO) {
+    if (requiredEligibleDates.length > effectiveAvailableLeave) {
         reasons.push(
-            `Required PTO dates (${requiredEligibleDates.length}) exceed available PTO allowance (${availablePTO}).`
+            `Required PTO dates (${requiredEligibleDates.length}) exceed available leave allowance (${effectiveAvailableLeave}).`
         );
     }
 
@@ -130,9 +144,9 @@ export function checkUpfrontFeasibility(
         );
     }
 
-    if (!rules.allocation.allowUnusedPTO && availablePTO > allowedWorkingDays.length) {
+    if (!rules.allocation.allowUnusedPTO && effectiveAvailableLeave > allowedWorkingDays.length) {
         reasons.push(
-            `Allow unused PTO is disabled, but available PTO (${availablePTO}) exceeds eligible working days (${allowedWorkingDays.length}).`
+            `Allow unused PTO is disabled, but available leave pool (${effectiveAvailableLeave}) exceeds eligible working days (${allowedWorkingDays.length}).`
         );
     }
 
@@ -312,6 +326,8 @@ export function checkUpfrontFeasibility(
         feasible: reasons.length === 0,
         reasons,
         availablePTO,
+        usableCreditedOILCount,
+        effectiveAvailableLeave,
         requiredEligibleDates,
         availableICT,
         fixedICTDates: Array.from(fixedICTDateSet).sort()
@@ -412,13 +428,27 @@ export function isAllocationHardValid(
 ): boolean {
     const ptoSet = new Set(ptoDates);
     const ictSet = new Set(ictDates ?? []);
-    const { rules, ptoAllowance } = input;
+    const { rules, ptoAllowance, publicHolidays } = input;
     const availablePTO = Math.max(0, ptoAllowance - rules.allocation.reservePTODays);
+    const { usableCreditedOILCount } = computeUsableCreditedOIL(
+        calendarDays,
+        rules,
+        publicHolidays,
+        ictSet
+    );
+    const effectiveAvailableLeave = availablePTO + usableCreditedOILCount;
+
+    const { regularPTODates } = partitionLeaveIntoOffInLieuAndPTO(
+        ptoSet,
+        publicHolidays,
+        rules.saturdayHolidays
+    );
 
     if (rules.allocation.reservePTODays > ptoAllowance) return false;
-    if (ptoSet.size > availablePTO) return false;
+    if (ptoSet.size > effectiveAvailableLeave) return false;
+    if (regularPTODates.length > availablePTO) return false;
     if (ptoSet.size < rules.allocation.minPTOToAllocate) return false;
-    if (!rules.allocation.allowUnusedPTO && ptoSet.size !== availablePTO) return false;
+    if (!rules.allocation.allowUnusedPTO && ptoSet.size !== effectiveAvailableLeave) return false;
 
     const dayMap = new Map<string, CalendarDay>();
     for (const d of calendarDays) dayMap.set(d.date, d);

@@ -1,4 +1,8 @@
-import { buildCalendarDays, generateCandidateICTSchedules } from '../shared/calendar/index.ts';
+import {
+    buildCalendarDays,
+    computeUsableCreditedOIL,
+    generateCandidateICTSchedules
+} from '../shared/calendar/index.ts';
 import { checkUpfrontFeasibility, isAllocationHardValid } from '../shared/constraints/index.ts';
 import { compareEvaluations, evaluateObjective } from '../shared/objectives/index.ts';
 import { buildOptimizationResult } from '../shared/results/index.ts';
@@ -41,7 +45,8 @@ export async function solveWithDP(options: SolverOptions<DPConfig>): Promise<Opt
         input.endDate,
         input.publicHolidays,
         input.rules.restrictions,
-        input.rules.ict
+        input.rules.ict,
+        input.rules.saturdayHolidays
     );
     const N = calendarDays.length;
     const availablePTO = upfront.availablePTO;
@@ -92,10 +97,22 @@ export async function solveWithDP(options: SolverOptions<DPConfig>): Promise<Opt
 
     for (const candidateICTDates of candidateICTSchedules) {
         const ictScheduleSet = new Set<string>(candidateICTDates);
+        const { usableCreditedOILCount, countEarnedOILBeforeDate } = computeUsableCreditedOIL(
+            calendarDays,
+            input.rules,
+            input.publicHolidays,
+            ictScheduleSet
+        );
+        const effectiveAvailableLeave = availablePTO + usableCreditedOILCount;
+        const oilContext = {
+            totalLeavePool: effectiveAvailableLeave,
+            availableRegularPTO: availablePTO,
+            countEarnedOILBeforeDate
+        };
 
         const initialState: DPStateNode = {
             dayIndex: 0,
-            remPTO: availablePTO,
+            remPTO: effectiveAvailableLeave,
             remICT: availableICT,
             curOffDays: 0,
             curBreakPTO: 0,
@@ -148,7 +165,7 @@ export async function solveWithDP(options: SolverOptions<DPConfig>): Promise<Opt
 
                 for (let i = 0; i < currentLayer.length; i++) {
                     const st = currentLayer[i];
-                    const children = expandDPStateTransitions(st, day, input, ictScheduleSet);
+                    const children = expandDPStateTransitions(st, day, input, ictScheduleSet, oilContext);
 
                     for (let j = 0; j < children.length; j++) {
                         const child = children[j];
@@ -180,7 +197,7 @@ export async function solveWithDP(options: SolverOptions<DPConfig>): Promise<Opt
                 let nextLayer: DPStateNode[] = [];
                 for (let i = 0; i < currentLayer.length; i++) {
                     const st = currentLayer[i];
-                    const children = expandDPStateTransitions(st, day, input, ictScheduleSet);
+                    const children = expandDPStateTransitions(st, day, input, ictScheduleSet, oilContext);
                     for (let j = 0; j < children.length; j++) {
                         nextLayer.push(children[j]);
                         totalStatesExplored++;
@@ -216,7 +233,7 @@ export async function solveWithDP(options: SolverOptions<DPConfig>): Promise<Opt
                     const beam = currentLayer.slice(0, beamWidth);
 
                     for (const st of beam) {
-                        const children = expandDPStateTransitions(st, remDay, input, ictScheduleSet);
+                        const children = expandDPStateTransitions(st, remDay, input, ictScheduleSet, oilContext);
                         for (const child of children) {
                             const key = getDPStateKey(child, input, false);
                             const existing = nextMap.get(key);
@@ -252,11 +269,11 @@ export async function solveWithDP(options: SolverOptions<DPConfig>): Promise<Opt
 
         const minPTORequired = input.rules.allocation.allowUnusedPTO
             ? input.rules.allocation.minPTOToAllocate
-            : availablePTO;
+            : effectiveAvailableLeave;
 
         let checkedCount = 0;
         for (const item of scoredTerminals) {
-            const usedPTO = availablePTO - item.state.remPTO;
+            const usedPTO = effectiveAvailableLeave - item.state.remPTO;
             if (usedPTO < minPTORequired) continue;
             if (item.finalQualifying < input.rules.distribution.minNumberOfBreaks) continue;
             if (

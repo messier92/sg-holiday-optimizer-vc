@@ -8,6 +8,7 @@ import {
     createDefaultRules,
     evaluateObjective,
     isAllocationHardValid,
+    resolveSaturdayHolidays,
     runAlgorithmById,
     type AlgorithmId,
     type OptimizationResult,
@@ -973,5 +974,107 @@ test('23. ICT Suite (Scenarios 11-16 & 19-20): Quota overflow, overlapping fixed
         assert.equal(res19[id].totalICTConsumed, 10);
         assert.equal(res19[id].totalPTOConsumed, 0);
         assert.equal(res19[id].totalCalendarDaysOff, 10);
+    }
+});
+
+test('24. Saturday Public Holidays Off-in-Lieu: Next working day replacement (Monday or Tuesday) vs Credited Off-in-Lieu (used strictly after holiday date & prioritised before PTO)', async () => {
+    // 1. Verify Saturday public holiday detection and following working day resolution in 2027:
+    // - 2027-02-06 (Sat) Chinese New Year (Day 1) -> Sun Feb 7 is CNY Day 2, Mon Feb 8 is CNY Holiday off-in-lieu -> Next working day is Tuesday 2027-02-09
+    // - 2027-05-01 (Sat) Labour Day -> Next working day is Monday 2027-05-03
+    // - 2027-12-25 (Sat) Christmas -> Next working day is Monday 2027-12-27
+    const resolution = resolveSaturdayHolidays(PUBLIC_HOLIDAYS_2027);
+    assert.deepEqual(
+        resolution.saturdayHolidayItems.map(h => ({
+            date: h.date,
+            nextWorkingDay: h.nextWorkingDay
+        })),
+        [
+            { date: '2027-02-06', nextWorkingDay: '2027-02-09' },
+            { date: '2027-05-01', nextWorkingDay: '2027-05-03' },
+            { date: '2027-12-25', nextWorkingDay: '2027-12-27' }
+        ]
+    );
+
+    // 2. Mode A ('next_working_day'): CNY Day 1 (2027-02-06) placed on following working day (Tuesday 2027-02-09)
+    // Creates a 4-day continuous break (Sat Feb 6 - Tue Feb 9) with 0 PTO consumed and 2027-02-09 in selectedOffInLieuDates
+    const rulesNextWorkDay = createDefaultRules();
+    rulesNextWorkDay.saturdayHolidays = {
+        '2027-02-06': 'next_working_day'
+    };
+    const inputNextWorkDay: SharedOptimizationInput = {
+        startDate: '2027-02-01',
+        endDate: '2027-02-14',
+        ptoAllowance: 0,
+        publicHolidays: PUBLIC_HOLIDAYS_2027,
+        rules: rulesNextWorkDay
+    };
+    const resNextWorkDay = await runAllFive(inputNextWorkDay);
+    for (const id of ALL_ALGOS) {
+        assertCommonInvariants(resNextWorkDay[id], inputNextWorkDay);
+        assert.equal(resNextWorkDay[id].totalPTOConsumed, 0);
+        assert.deepEqual(resNextWorkDay[id].fixedOffInLieuDates, ['2027-02-09']);
+        assert.deepEqual(resNextWorkDay[id].selectedOffInLieuDates, ['2027-02-09']);
+        assert.equal(resNextWorkDay[id].longestContinuousBreak, 4);
+    }
+
+    // 3. Mode B ('credit_oil'): Labour Day (2027-05-01 Saturday) credited as Off-in-Lieu to the PTO pool.
+    // Must only be used strictly AFTER 2027-05-01, even when April has working days before 2027-05-01.
+    const rulesCreditOil = createDefaultRules();
+    rulesCreditOil.saturdayHolidays = {
+        '2027-05-01': 'credit_oil'
+    };
+    const inputCreditOil: SharedOptimizationInput = {
+        startDate: '2027-04-26',
+        endDate: '2027-05-09',
+        ptoAllowance: 1, // 1 regular PTO + 1 credited OIL (earmarked > 2027-05-01) = 2 total leave days
+        publicHolidays: PUBLIC_HOLIDAYS_2027,
+        rules: rulesCreditOil
+    };
+    const resCreditOil = await runAllFive(inputCreditOil);
+    for (const id of ALL_ALGOS) {
+        assertCommonInvariants(resCreditOil[id], inputCreditOil);
+        assert.equal(resCreditOil[id].totalPTOConsumed, 1, `${id}: expected 1 regular PTO consumed`);
+        assert.equal(
+            resCreditOil[id].creditedOffInLieuDates.length,
+            1,
+            `${id}: expected 1 credited Off-in-Lieu consumed`
+        );
+        const oilDate = resCreditOil[id].creditedOffInLieuDates[0];
+        assert.ok(
+            oilDate > '2027-05-01',
+            `${id}: credited Off-in-Lieu (${oilDate}) must be strictly after 2027-05-01`
+        );
+        assert.ok(!resCreditOil[id].selectedPTODates.includes(oilDate));
+    }
+
+    // 4. Prioritise using credited Off-in-Lieu first before regular PTOs when unused PTO is allowed
+    const rulesPrioritiseOil = createDefaultRules();
+    rulesPrioritiseOil.allocation.allowUnusedPTO = true;
+    rulesPrioritiseOil.allocation.minPTOToAllocate = 1;
+    rulesPrioritiseOil.objectives.primary = 'minimize_pto_consumption';
+    rulesPrioritiseOil.saturdayHolidays = {
+        '2027-05-01': 'credit_oil'
+    };
+    const inputPrioritiseOil: SharedOptimizationInput = {
+        startDate: '2027-04-26',
+        endDate: '2027-05-09',
+        ptoAllowance: 3,
+        publicHolidays: PUBLIC_HOLIDAYS_2027,
+        rules: rulesPrioritiseOil
+    };
+    const resPrioritiseOil = await runAllFive(inputPrioritiseOil);
+    for (const id of ALL_ALGOS) {
+        assertCommonInvariants(resPrioritiseOil[id], inputPrioritiseOil);
+        assert.equal(
+            resPrioritiseOil[id].creditedOffInLieuDates.length,
+            1,
+            `${id}: should use credited Off-in-Lieu first`
+        );
+        assert.ok(resPrioritiseOil[id].creditedOffInLieuDates[0] > '2027-05-01');
+        assert.equal(
+            resPrioritiseOil[id].totalPTOConsumed,
+            0,
+            `${id}: should consume 0 regular PTO when 1 credited Off-in-Lieu satisfies minimum allocation`
+        );
     }
 });

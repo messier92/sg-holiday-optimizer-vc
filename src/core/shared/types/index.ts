@@ -21,6 +21,8 @@ export interface CalendarDay {
     isBlackout: boolean;
     isRequiredPTO: boolean;
     isFixedICT?: boolean;
+    isFixedOffInLieu?: boolean;
+    offInLieuFromHoliday?: string;
     isAdjacentToHoliday: boolean;
     isAdjacentToWeekend: boolean;
 }
@@ -68,6 +70,9 @@ export interface ProhibitedDateRange {
 
 export type RequiredDateRange = ProhibitedDateRange;
 export type FixedICTPeriod = ProhibitedDateRange;
+
+export type SaturdayHolidayMode = 'none' | 'next_working_day' | 'credit_oil';
+export type SaturdayHolidayConfigMap = Record<string, SaturdayHolidayMode>;
 
 export interface DateRestrictions {
     blackoutDates: string[];
@@ -144,6 +149,7 @@ export interface OptimizationObjectives {
 export interface SharedOptimizationRules {
     allocation: PTOAllocationRules;
     ict: ICTRules;
+    saturdayHolidays?: SaturdayHolidayConfigMap;
     breakDuration: BreakDurationRules;
     distribution: BreakDistributionRules;
     restrictions: DateRestrictions;
@@ -215,6 +221,8 @@ export interface BreakDetail {
     duration: number; // consecutive calendar days
     ptoDates: string[];
     ptoUsed: number;
+    offInLieuDates?: string[];
+    offInLieuUsed?: number;
     ictDates: string[];
     ictUsed: number;
     weekendDays: number;
@@ -286,6 +294,10 @@ export interface OptimizationResult {
     availablePTOAllowance: number;
     remainingPTOAllowance: number;
     reservedPTODays: number;
+    selectedOffInLieuDates: string[];
+    creditedOffInLieuDates: string[];
+    fixedOffInLieuDates: string[];
+    totalOffInLieuConsumed: number;
     ictEnabled: boolean;
     selectedICTDates: string[];
     ictPeriods: ICTPeriod[];
@@ -421,6 +433,7 @@ export function createDefaultRules(): SharedOptimizationRules {
             allowPTOAdjacentToWeekends: true
         },
         ict: createDefaultICTRules(),
+        saturdayHolidays: {},
         breakDuration: {
             short: { enabled: false, minDuration: 4, minCount: 0, maxCount: null },
             medium: { enabled: false, minDuration: 7, minCount: 0, maxCount: null },

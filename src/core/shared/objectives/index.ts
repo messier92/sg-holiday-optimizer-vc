@@ -2,6 +2,7 @@ import {
     analyzeBreaks,
     extractICTPeriods,
     getMaxConsecutivePTORun,
+    partitionLeaveIntoOffInLieuAndPTO,
     type CandidateBreakInterval
 } from '../calendar/index.ts';
 import type {
@@ -67,9 +68,15 @@ export function evaluateObjective(
 ): ObjectiveEvaluation {
     const ptoSet = new Set(ptoDates);
     const ictSet = new Set(ictDates ?? []);
-    const { rules, ptoAllowance } = input;
+    const { rules, ptoAllowance, publicHolidays } = input;
     const availablePTO = Math.max(0, ptoAllowance - rules.allocation.reservePTODays);
-    const ptoConsumed = ptoSet.size;
+    const { creditedOILDates, regularPTODates } = partitionLeaveIntoOffInLieuAndPTO(
+        ptoSet,
+        publicHolidays,
+        rules.saturdayHolidays
+    );
+    const ptoConsumed = regularPTODates.length;
+    const oilConsumed = creditedOILDates.length;
     const ict = rules.ict;
     const availableICT = ict?.enabled
         ? Math.max(0, ict.annualICTQuota - ict.reserveICTDays)
@@ -213,8 +220,9 @@ export function evaluateObjective(
             sec.preserve_pto_for_non_ict.weight * (nonICTBreaksWithPTO * 5 + unusedPTO * 2);
     }
 
-    // Canonical tie-breaking so equal primary + secondary scores still prefer more break days & efficiency
+    // Canonical tie-breaking so equal primary + secondary scores still prefer using credited Off-in-Lieu first, then more break days & efficiency
     secondaryScore +=
+        oilConsumed * 0.25 +
         totalCalendarDaysOff * 0.01 +
         qualifyingBreakCount * 0.005 +
         ptoEfficiency * 0.001 +

@@ -1,6 +1,7 @@
 import {
     analyzeBreaks,
     buildCalendarDays,
+    computeUsableCreditedOIL,
     generateCandidateBreakIntervals,
     type CandidateBreakInterval
 } from '../shared/calendar/index.ts';
@@ -22,9 +23,17 @@ export function buildILPModel(
         endDate,
         publicHolidays,
         rules.restrictions,
-        rules.ict
+        rules.ict,
+        rules.saturdayHolidays
     );
-    const availablePTO = Math.max(0, ptoAllowance - rules.allocation.reservePTODays);
+    const availableRegularPTO = Math.max(0, ptoAllowance - rules.allocation.reservePTODays);
+    const { usableCreditedOILCount, countEarnedOILBeforeDate } = computeUsableCreditedOIL(
+        calendarDays,
+        rules,
+        publicHolidays,
+        selectedICTDates
+    );
+    const availablePTO = availableRegularPTO + usableCreditedOILCount;
     const minPTORequired = rules.allocation.allowUnusedPTO
         ? rules.allocation.minPTOToAllocate
         : availablePTO;
@@ -160,6 +169,8 @@ export function buildILPModel(
         intervals: validIntervals,
         intervalsByStart,
         availablePTO,
+        availableRegularPTO,
+        countEarnedOILBeforeDate,
         minPTORequired,
         requiredWorkingDayIndices,
         naturalQualifyingCount,

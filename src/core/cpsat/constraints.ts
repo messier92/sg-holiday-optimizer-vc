@@ -1,5 +1,6 @@
 import {
     buildCalendarDays,
+    computeUsableCreditedOIL,
     generateCandidateBreakIntervals
 } from '../shared/calendar/index.ts';
 import { areIntervalsCompatible } from '../shared/constraints/index.ts';
@@ -20,9 +21,17 @@ export function buildCPSATModel(
         endDate,
         publicHolidays,
         rules.restrictions,
-        rules.ict
+        rules.ict,
+        rules.saturdayHolidays
     );
-    const availablePTO = Math.max(0, ptoAllowance - rules.allocation.reservePTODays);
+    const availableRegularPTO = Math.max(0, ptoAllowance - rules.allocation.reservePTODays);
+    const { usableCreditedOILCount, countEarnedOILBeforeDate } = computeUsableCreditedOIL(
+        calendarDays,
+        rules,
+        publicHolidays,
+        selectedICTDates
+    );
+    const availablePTO = availableRegularPTO + usableCreditedOILCount;
     const minPTORequired = rules.allocation.allowUnusedPTO
         ? rules.allocation.minPTOToAllocate
         : availablePTO;
@@ -114,6 +123,8 @@ export function buildCPSATModel(
         intervalsByWorkStart,
         intervalsCoveringWorkDay,
         availablePTO,
+        availableRegularPTO,
+        countEarnedOILBeforeDate,
         minPTORequired,
         requiredWorkIndices
     };

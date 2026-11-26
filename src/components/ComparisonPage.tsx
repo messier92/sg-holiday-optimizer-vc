@@ -479,6 +479,7 @@ export function ComparisonPage() {
                             startDate={startDate}
                             endDate={endDate}
                             ptoDates={activeCalResult?.selectedPTODates ?? []}
+                            offInLieuDates={activeCalResult?.selectedOffInLieuDates ?? []}
                             ictDates={activeCalResult?.selectedICTDates ?? []}
                             availableICTQuota={
                                 rules.ict?.enabled

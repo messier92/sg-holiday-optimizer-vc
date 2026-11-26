@@ -154,6 +154,9 @@ export function ResultSummaryPanel({
                     </span>
                     <span className="text-[10px] text-muted-foreground block">
                         {result.remainingPTOAllowance} remaining • {result.reservedPTODays} reserved
+                        {result.totalOffInLieuConsumed > 0
+                            ? ` • ${result.totalOffInLieuConsumed} Off-in-Lieu`
+                            : ''}
                     </span>
                 </div>
 
@@ -216,6 +219,28 @@ export function ResultSummaryPanel({
                     </span>
                 </div>
             </div>
+
+            {/* Selected Off-in-Lieu Dates (Shaded Gold) */}
+            {result.selectedOffInLieuDates.length > 0 && (
+                <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 space-y-2">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">
+                        Selected Off-in-Lieu Dates ({result.selectedOffInLieuDates.length})
+                    </h4>
+                    <div className="flex flex-wrap gap-1.5">
+                        {result.selectedOffInLieuDates.map(d => {
+                            const isFixed = result.fixedOffInLieuDates.includes(d);
+                            return (
+                                <span
+                                    key={d}
+                                    className="px-2.5 py-1 rounded-lg text-xs font-bold bg-gradient-to-br from-amber-300 via-yellow-400 to-amber-500 text-amber-950 border border-amber-500/50 shadow-sm"
+                                >
+                                    {d} ({isFixed ? 'Following Work Day' : 'Credited OIL'})
+                                </span>
+                            );
+                        })}
+                    </div>
+                </div>
+            )}
 
             {/* Selected PTO Dates */}
             <div className="p-4 rounded-2xl bg-white/50 dark:bg-black/20 border border-white/15 space-y-2">

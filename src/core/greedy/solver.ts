@@ -1,4 +1,8 @@
-import { buildCalendarDays, generateCandidateICTSchedules } from '../shared/calendar/index.ts';
+import {
+    buildCalendarDays,
+    computeUsableCreditedOIL,
+    generateCandidateICTSchedules
+} from '../shared/calendar/index.ts';
 import { checkUpfrontFeasibility, isAllocationHardValid } from '../shared/constraints/index.ts';
 import { compareEvaluations, evaluateObjective } from '../shared/objectives/index.ts';
 import { buildOptimizationResult } from '../shared/results/index.ts';
@@ -40,14 +44,11 @@ export async function solveWithGreedy(options: SolverOptions<GreedyConfig>): Pro
         input.endDate,
         input.publicHolidays,
         input.rules.restrictions,
-        input.rules.ict
+        input.rules.ict,
+        input.rules.saturdayHolidays
     );
-    const availablePTO = upfront.availablePTO;
+    const availableRegularPTO = upfront.availablePTO;
     const candidateICTSchedules = generateCandidateICTSchedules(calendarDays, input);
-
-    const minPTORequired = input.rules.allocation.allowUnusedPTO
-        ? input.rules.allocation.minPTOToAllocate
-        : availablePTO;
 
     let globalBestPTO: string[] | null = null;
     let globalBestICT: string[] = [];
@@ -57,6 +58,16 @@ export async function solveWithGreedy(options: SolverOptions<GreedyConfig>): Pro
 
     for (const candidateICTDates of candidateICTSchedules) {
         const ictSet = new Set<string>(candidateICTDates);
+        const { usableCreditedOILCount } = computeUsableCreditedOIL(
+            calendarDays,
+            input.rules,
+            input.publicHolidays,
+            ictSet
+        );
+        const availablePTO = availableRegularPTO + usableCreditedOILCount;
+        const minPTORequired = input.rules.allocation.allowUnusedPTO
+            ? input.rules.allocation.minPTOToAllocate
+            : availablePTO;
 
         // Seed with required PTO dates
         const selectedSet = new Set<string>(upfront.requiredEligibleDates);

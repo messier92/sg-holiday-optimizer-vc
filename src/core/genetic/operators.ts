@@ -144,6 +144,50 @@ export function repairChromosomeGenes(
         }
     }
 
+    // 4b. Enforce credited Off-in-Lieu prefix budget cap so any leave above availableRegularPTO is placed strictly after earnDate
+    const violatesOilPrefixCap = (): boolean => {
+        if (ctx.availablePTO <= ctx.availableRegularPTO) return false;
+        let seen = 0;
+        for (let k = 0; k < M; k++) {
+            if (genes[k] === 1) {
+                seen++;
+                const cap =
+                    ctx.availableRegularPTO +
+                    ctx.countEarnedOILBeforeDate(ctx.workingDays[k].date);
+                if (seen > cap) return true;
+            }
+        }
+        return false;
+    };
+
+    if (ctx.availablePTO > ctx.availableRegularPTO) {
+        let seen = 0;
+        for (let k = 0; k < M; k++) {
+            if (genes[k] === 1) {
+                seen++;
+                const cap =
+                    ctx.availableRegularPTO +
+                    ctx.countEarnedOILBeforeDate(ctx.workingDays[k].date);
+                if (seen > cap) {
+                    if (ctx.requiredMask[k] === 0) {
+                        genes[k] = 0;
+                        seen--;
+                        count--;
+                    } else {
+                        for (let prev = k - 1; prev >= 0; prev--) {
+                            if (genes[prev] === 1 && ctx.requiredMask[prev] === 0) {
+                                genes[prev] = 0;
+                                seen--;
+                                count--;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     // 5. Fill PTO up to target budget (or minPTORequired) using cluster extension & multi-day packing
     // so that 14-working-day spacing never deadlocks the chromosome at ~6 isolated 1-day breaks.
     const targetFillPTO = !rules.allocation.allowUnusedPTO
@@ -203,6 +247,11 @@ export function repairChromosomeGenes(
                 }
                 prevEndW = b;
                 prevEndCal = cEnd;
+            }
+
+            if (violatesOilPrefixCap()) {
+                genes[pos] = 0;
+                return false;
             }
 
             return true;

@@ -14,12 +14,20 @@ export function assignCPSATObjectiveWeights(
 ): void {
     const totalDays = model.calendarDays.length;
     for (const v of model.intervalVars) {
-        v.objectiveWeight = computeIntervalObjectiveWeight(
+        let weight = computeIntervalObjectiveWeight(
             v.interval,
             input.rules,
             totalDays,
             enableLexicographic
         );
+        if (model.availablePTO > model.availableRegularPTO) {
+            let postOilDays = 0;
+            for (const d of v.interval.ptoDates) {
+                if (model.countEarnedOILBeforeDate(d) > 0) postOilDays++;
+            }
+            weight += postOilDays * 0.25;
+        }
+        v.objectiveWeight = weight;
     }
 }
 

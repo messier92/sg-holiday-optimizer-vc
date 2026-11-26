@@ -1,4 +1,9 @@
-import { analyzeBreaks, getMaxConsecutivePTORun, isWorkingDayAllowedForPTO } from '../shared/calendar/index.ts';
+import {
+    analyzeBreaks,
+    getMaxConsecutivePTORun,
+    isWorkingDayAllowedForPTO,
+    partitionLeaveIntoOffInLieuAndPTO
+} from '../shared/calendar/index.ts';
 import { computeBreakSpacings } from '../shared/constraints/index.ts';
 import { evaluateObjective } from '../shared/objectives/index.ts';
 import type { CalendarDay, GreedyRankingStrategy, SharedOptimizationInput } from '../shared/types/index.ts';
@@ -16,6 +21,17 @@ export function isPartialAllocationFeasible(
     currentICTSet?: ReadonlySet<string>
 ): boolean {
     if (candidatePTOSet.size > availablePTO) return false;
+
+    const availableRegularPTO = Math.max(
+        0,
+        input.ptoAllowance - input.rules.allocation.reservePTODays
+    );
+    const { regularPTODates } = partitionLeaveIntoOffInLieuAndPTO(
+        candidatePTOSet,
+        input.publicHolidays,
+        input.rules.saturdayHolidays
+    );
+    if (regularPTODates.length > availableRegularPTO) return false;
 
     if (currentICTSet) {
         for (const d of candidatePTOSet) {

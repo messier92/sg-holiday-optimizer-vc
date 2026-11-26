@@ -16,9 +16,22 @@ export function populateILPObjectiveCoeffs(
     enableLexicographic: boolean
 ): number[] {
     const totalCalDays = model.calendarDays.length;
-    const coeffs = model.intervals.map(iv =>
-        computeIntervalObjectiveWeight(iv, input.rules, totalCalDays, enableLexicographic)
-    );
+    const coeffs = model.intervals.map(iv => {
+        const base = computeIntervalObjectiveWeight(
+            iv,
+            input.rules,
+            totalCalDays,
+            enableLexicographic
+        );
+        if (model.availablePTO <= model.availableRegularPTO) {
+            return base;
+        }
+        let postOilDays = 0;
+        for (const d of iv.ptoDates) {
+            if (model.countEarnedOILBeforeDate(d) > 0) postOilDays++;
+        }
+        return base + postOilDays * 0.25;
+    });
     model.objectiveCoeffs = coeffs;
     return coeffs;
 }

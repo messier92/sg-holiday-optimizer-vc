@@ -1,4 +1,8 @@
-import { buildCalendarDays, isWorkingDayAllowedForPTO } from '../shared/calendar/index.ts';
+import {
+    buildCalendarDays,
+    computeUsableCreditedOIL,
+    isWorkingDayAllowedForPTO
+} from '../shared/calendar/index.ts';
 import type { SharedOptimizationInput } from '../shared/types/index.ts';
 import type { Chromosome, GARunContext, SeededRNG } from './types.ts';
 
@@ -24,7 +28,8 @@ export function createGARunContext(
         input.endDate,
         input.publicHolidays,
         input.rules.restrictions,
-        input.rules.ict
+        input.rules.ict,
+        input.rules.saturdayHolidays
     );
     const selectedICTSet = new Set<string>(selectedICTDates);
     const workingDays = calendarDays.filter(
@@ -32,9 +37,25 @@ export function createGARunContext(
     );
     const M = workingDays.length;
 
+    const availableRegularPTO = Math.max(
+        0,
+        input.ptoAllowance - input.rules.allocation.reservePTODays
+    );
+    const { usableCreditedOILCount, countEarnedOILBeforeDate } = computeUsableCreditedOIL(
+        calendarDays,
+        input.rules,
+        input.publicHolidays,
+        selectedICTDates
+    );
+    const availablePTO = availableRegularPTO + usableCreditedOILCount;
+    const minPTORequired = input.rules.allocation.allowUnusedPTO
+        ? input.rules.allocation.minPTOToAllocate
+        : availablePTO;
+
     const allowedMask = new Uint8Array(M);
     const requiredMask = new Uint8Array(M);
-    const bridgePriorityIndices: number[] = [];
+    const postOilBridgeIndices: number[] = [];
+    const regularBridgeIndices: number[] = [];
 
     for (let i = 0; i < M; i++) {
         const w = workingDays[i];
@@ -51,7 +72,11 @@ export function createGARunContext(
                 prevCalIsICT ||
                 nextCalIsICT
             ) {
-                bridgePriorityIndices.push(i);
+                if (usableCreditedOILCount > 0 && countEarnedOILBeforeDate(w.date) > 0) {
+                    postOilBridgeIndices.push(i);
+                } else {
+                    regularBridgeIndices.push(i);
+                }
             }
         }
         if (w.isRequiredPTO) {
@@ -59,10 +84,7 @@ export function createGARunContext(
         }
     }
 
-    const availablePTO = Math.max(0, input.ptoAllowance - input.rules.allocation.reservePTODays);
-    const minPTORequired = input.rules.allocation.allowUnusedPTO
-        ? input.rules.allocation.minPTOToAllocate
-        : availablePTO;
+    const bridgePriorityIndices = [...postOilBridgeIndices, ...regularBridgeIndices];
 
     return {
         calendarDays,
@@ -73,6 +95,8 @@ export function createGARunContext(
         requiredMask,
         bridgePriorityIndices,
         availablePTO,
+        availableRegularPTO,
+        countEarnedOILBeforeDate,
         minPTORequired,
         input
     };

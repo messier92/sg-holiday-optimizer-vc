@@ -45,7 +45,8 @@ export async function solveWithCPSAT(options: SolverOptions<CPSATConfig>): Promi
         input.endDate,
         input.publicHolidays,
         input.rules.restrictions,
-        input.rules.ict
+        input.rules.ict,
+        input.rules.saturdayHolidays
     );
     const candidateICTSchedules = generateCandidateICTSchedules(baseCalendarDays, input);
 
@@ -137,6 +138,22 @@ export async function solveWithCPSAT(options: SolverOptions<CPSATConfig>): Promi
             for (const id of varIds) {
                 const v = model.intervalVars[id];
                 if (v.domain === 0 || v.interval.ptoCost > p) continue;
+
+                if (model.availablePTO > model.availableRegularPTO) {
+                    const usedBeforeW = B - p;
+                    let violatesOilTiming = false;
+                    for (let u = v.interval.workStartIdx; u <= v.interval.workEndIdx; u++) {
+                        const usedUpToU = usedBeforeW + (u - v.interval.workStartIdx + 1);
+                        const capAtU =
+                            model.availableRegularPTO +
+                            model.countEarnedOILBeforeDate(model.workingDays[u].date);
+                        if (usedUpToU > capAtU) {
+                            violatesOilTiming = true;
+                            break;
+                        }
+                    }
+                    if (violatesOilTiming) continue;
+                }
 
                 let nextW = Math.min(M, v.interval.workEndIdx + 1 + minWorkSpacing);
                 if (
@@ -325,6 +342,22 @@ export async function solveWithCPSAT(options: SolverOptions<CPSATConfig>): Promi
             for (const id of varIds) {
                 const v = model.intervalVars[id];
                 if (prevIv && !areIntervalsCompatible(prevIv, v.interval, input.rules)) continue;
+
+                if (model.availablePTO > model.availableRegularPTO) {
+                    const usedBeforeW = B - remPTO;
+                    let violatesOilTiming = false;
+                    for (let u = v.interval.workStartIdx; u <= v.interval.workEndIdx; u++) {
+                        const usedUpToU = usedBeforeW + (u - v.interval.workStartIdx + 1);
+                        const capAtU =
+                            model.availableRegularPTO +
+                            model.countEarnedOILBeforeDate(model.workingDays[u].date);
+                        if (usedUpToU > capAtU) {
+                            violatesOilTiming = true;
+                            break;
+                        }
+                    }
+                    if (violatesOilTiming) continue;
+                }
 
                 let nextW = Math.min(M, v.interval.workEndIdx + 1 + minWorkSpacing);
                 if (

@@ -1,4 +1,9 @@
-import { analyzeBreaks, buildCalendarDays, extractICTPeriods } from '../calendar/index.ts';
+import {
+    analyzeBreaks,
+    buildCalendarDays,
+    extractICTPeriods,
+    partitionLeaveIntoOffInLieuAndPTO
+} from '../calendar/index.ts';
 import { evaluateObjective } from '../objectives/index.ts';
 import {
     ALGORITHM_METADATA,
@@ -55,18 +60,19 @@ export function buildOptimizationResult(params: BuildResultParams): Optimization
             input.endDate,
             input.publicHolidays,
             input.rules.restrictions,
-            input.rules.ict
+            input.rules.ict,
+            input.rules.saturdayHolidays
         );
 
-    const uniqueSortedPTO = Array.from(new Set(params.selectedPTODates)).sort();
+    const uniqueSortedLeave = Array.from(new Set(params.selectedPTODates)).sort();
     const uniqueSortedICT = Array.from(new Set(params.selectedICTDates ?? [])).sort();
-    const validation = validateAllocation(uniqueSortedPTO, input, days, uniqueSortedICT);
+    const validation = validateAllocation(uniqueSortedLeave, input, days, uniqueSortedICT);
 
     let finalStatus = params.status;
     let finalGuarantee = params.optimalityGuarantee;
     let finalExact = params.isExactOptimal;
     let finalMessage = params.statusMessage;
-    let finalPTO = uniqueSortedPTO;
+    let finalLeave = uniqueSortedLeave;
     let finalICT = uniqueSortedICT;
 
     // Never allow a solution violating hard constraints to be presented as optimal or feasible
@@ -79,7 +85,7 @@ export function buildOptimizationResult(params: BuildResultParams): Optimization
             .map(c => c.message)
             .join(' ');
         finalMessage = `Infeasible configuration: ${failedMsgs}`;
-        finalPTO = [];
+        finalLeave = [];
         finalICT = [];
     }
 
@@ -87,6 +93,17 @@ export function buildOptimizationResult(params: BuildResultParams): Optimization
     if (!meta.isExactCapable || finalStatus !== 'optimal' || finalGuarantee !== 'proven_optimal') {
         finalExact = false;
     }
+
+    const { creditedOILDates, regularPTODates } = partitionLeaveIntoOffInLieuAndPTO(
+        finalLeave,
+        input.publicHolidays,
+        input.rules.saturdayHolidays
+    );
+    const fixedOffInLieuDates = days.filter(d => d.isFixedOffInLieu).map(d => d.date);
+    const selectedOffInLieuDates = Array.from(
+        new Set([...fixedOffInLieuDates, ...creditedOILDates])
+    ).sort();
+    const finalPTO = regularPTODates;
 
     const availablePTO = Math.max(0, input.ptoAllowance - input.rules.allocation.reservePTODays);
     const totalPTOConsumed = finalPTO.length;
@@ -109,18 +126,18 @@ export function buildOptimizationResult(params: BuildResultParams): Optimization
 
     const { activeBreaks, qualifyingBreaks, categoryCounts, continuousBreakDates } = analyzeBreaks(
         days,
-        finalPTO,
+        finalLeave,
         input.rules.breakDuration,
         finalICT
     );
 
-    const ptoSet = new Set(finalPTO);
+    const leaveSet = new Set(finalLeave);
     const ictSet = new Set(finalICT);
     const totalNonWorkingCalendarDays = days.filter(
-        d => d.isFixedOff || ictSet.has(d.date) || (d.isEligibleWorkingDay && ptoSet.has(d.date))
+        d => d.isFixedOff || ictSet.has(d.date) || (d.isEligibleWorkingDay && leaveSet.has(d.date))
     ).length;
 
-    const evalScores = evaluateObjective(days, finalPTO, input, enableLexicographic, finalICT);
+    const evalScores = evaluateObjective(days, finalLeave, input, enableLexicographic, finalICT);
     const totalCalendarDaysOff = evalScores.totalCalendarDaysOff;
     const longestContinuousBreak = activeBreaks.reduce((m, b) => Math.max(m, b.duration), 0);
     const ptoEfficiency =
@@ -134,6 +151,10 @@ export function buildOptimizationResult(params: BuildResultParams): Optimization
         availablePTOAllowance: availablePTO,
         remainingPTOAllowance,
         reservedPTODays: input.rules.allocation.reservePTODays,
+        selectedOffInLieuDates,
+        creditedOffInLieuDates: creditedOILDates,
+        fixedOffInLieuDates,
+        totalOffInLieuConsumed: selectedOffInLieuDates.length,
         ictEnabled,
         selectedICTDates: finalICT,
         ictPeriods,

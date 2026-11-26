@@ -17,7 +17,8 @@ export function getMaximizePTO(
     publicHolidays: PublicHoliday[],
     endDate?: string,
     excludedDates?: ReadonlySet<string>,
-    requiredDates?: ReadonlySet<string>
+    requiredDates?: ReadonlySet<string>,
+    creditedOilEarnDates?: readonly string[]
 ): string[] {
     const start = new Date(startDate);
     start.setHours(0, 0, 0, 0);
@@ -50,6 +51,38 @@ export function getMaximizePTO(
 
     const selectedPTOs = new Set<string>();
     let remainingPTOs = ptoCount;
+
+    // 0a. Credited Saturday Off-in-Lieu days: prioritised first on eligible working days strictly after each earnDate (d > earnDate)
+    if (creditedOilEarnDates && creditedOilEarnDates.length > 0) {
+        const sortedEarnDates = [...creditedOilEarnDates].sort();
+        for (const earnDate of sortedEarnDates) {
+            const earnMs = new Date(earnDate).setHours(0, 0, 0, 0);
+            const searchStartMs = Math.max(start.getTime(), earnMs + ONE_DAY_MS);
+            let allocatedOilDate: string | null = null;
+
+            // Prefer the next available working day adjacent to a holiday or weekend strictly after earnDate
+            for (let pass = 0; pass < 2 && !allocatedOilDate; pass++) {
+                for (let t = searchStartMs; t <= endOfYear.getTime(); t += ONE_DAY_MS) {
+                    const dow = new Date(t).getDay();
+                    if (dow === 0 || dow === 6) continue;
+                    const dStr = toDateStr(t);
+                    if (isHoliday(t) || isExcluded(dStr) || selectedPTOs.has(dStr)) continue;
+                    const isBridgeOrEdge =
+                        dow === 1 ||
+                        dow === 5 ||
+                        isHoliday(t - ONE_DAY_MS) ||
+                        isHoliday(t + ONE_DAY_MS);
+                    if (pass === 0 && !isBridgeOrEdge) continue;
+                    allocatedOilDate = dStr;
+                    break;
+                }
+            }
+
+            if (allocatedOilDate) {
+                selectedPTOs.add(allocatedOilDate);
+            }
+        }
+    }
 
     // 0. Mandatory Required PTO Dates (from Required PTO Date Ranges)
     if (requiredDates) {

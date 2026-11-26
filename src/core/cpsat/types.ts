@@ -21,6 +21,8 @@ export interface CPSATModel {
     intervalsByWorkStart: number[][];
     intervalsCoveringWorkDay: number[][];
     availablePTO: number;
+    availableRegularPTO: number;
+    countEarnedOILBeforeDate: (dateStr: string) => number;
     minPTORequired: number;
     requiredWorkIndices: number[];
 }

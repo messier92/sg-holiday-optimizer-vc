@@ -24,6 +24,8 @@ export interface GARunContext {
     requiredMask: Uint8Array; // 1 if working day i is required PTO
     bridgePriorityIndices: number[]; // working day indices adjacent to holidays/weekends/ICT
     availablePTO: number;
+    availableRegularPTO: number;
+    countEarnedOILBeforeDate: (dateStr: string) => number;
     minPTORequired: number;
     input: SharedOptimizationInput;
 }

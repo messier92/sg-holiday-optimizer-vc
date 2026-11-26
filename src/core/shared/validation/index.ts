@@ -1,10 +1,12 @@
 import {
     analyzeBreaks,
     buildCalendarDays,
+    computeUsableCreditedOIL,
     diffCalendarDays,
     extractICTPeriods,
     getMaxConsecutivePTORun,
-    isDateInProhibitedRange
+    isDateInProhibitedRange,
+    partitionLeaveIntoOffInLieuAndPTO
 } from '../calendar/index.ts';
 import { computeBreakSpacings } from '../constraints/index.ts';
 import type {
@@ -27,7 +29,14 @@ export function validateAllocation(
     const { startDate, endDate, ptoAllowance, publicHolidays, rules } = input;
     const days =
         calendarDays ??
-        buildCalendarDays(startDate, endDate, publicHolidays, rules.restrictions, rules.ict);
+        buildCalendarDays(
+            startDate,
+            endDate,
+            publicHolidays,
+            rules.restrictions,
+            rules.ict,
+            rules.saturdayHolidays
+        );
     const ptoSet = new Set(selectedPTODates);
     const ictSet = new Set(selectedICTDates);
 
@@ -152,32 +161,48 @@ export function validateAllocation(
                 : `Missing required PTO date(s): ${missingRequired.join(', ') || conflictingRequired.join(', ')}.`
     });
 
-    // 7. PTO Allowance & Reserved PTO
+    // 7. PTO Allowance, Credited Off-in-Lieu & Reserved PTO
     const availablePTO = Math.max(0, ptoAllowance - rules.allocation.reservePTODays);
+    const { usableCreditedOILCount } = computeUsableCreditedOIL(
+        days,
+        rules,
+        publicHolidays,
+        ictSet
+    );
+    const effectiveAvailableLeave = availablePTO + usableCreditedOILCount;
+    const { regularPTODates, creditedOILDates } = partitionLeaveIntoOffInLieuAndPTO(
+        ptoSet,
+        publicHolidays,
+        rules.saturdayHolidays
+    );
     const budgetSatisfied =
-        rules.allocation.reservePTODays <= ptoAllowance && ptoSet.size <= availablePTO;
+        rules.allocation.reservePTODays <= ptoAllowance &&
+        ptoSet.size <= effectiveAvailableLeave &&
+        regularPTODates.length <= availablePTO &&
+        creditedOILDates.length <= usableCreditedOILCount;
     hardConstraints.push({
         code: 'PTO_ALLOWANCE_LIMIT',
         severity: 'hard',
         satisfied: budgetSatisfied,
         message: budgetSatisfied
-            ? `PTO consumed (${ptoSet.size}) is within available allowance (${availablePTO} days; ${rules.allocation.reservePTODays} reserved).`
-            : `PTO consumed (${ptoSet.size}) exceeds available allowance (${availablePTO}) or reserved PTO (${rules.allocation.reservePTODays}) exceeds total (${ptoAllowance}).`
+            ? `PTO consumed (${regularPTODates.length}/${availablePTO}) and Credited Off-in-Lieu used (${creditedOILDates.length}/${usableCreditedOILCount}) are within available allowance.`
+            : `Leave allocation (${regularPTODates.length} PTO, ${creditedOILDates.length} OIL) exceeds available allowance (${availablePTO} PTO, ${usableCreditedOILCount} OIL after holiday date).`
     });
 
     // 8. Minimum PTO & Unused PTO policy
     const minPTOSatisfied = ptoSet.size >= rules.allocation.minPTOToAllocate;
-    const unusedPTOSatisfied = rules.allocation.allowUnusedPTO || ptoSet.size === availablePTO;
+    const unusedPTOSatisfied =
+        rules.allocation.allowUnusedPTO || ptoSet.size === effectiveAvailableLeave;
     hardConstraints.push({
         code: 'MIN_AND_UNUSED_PTO_POLICY',
         severity: 'hard',
         satisfied: minPTOSatisfied && unusedPTOSatisfied,
         message:
             minPTOSatisfied && unusedPTOSatisfied
-                ? `Minimum PTO (${rules.allocation.minPTOToAllocate}) and unused PTO policy satisfied.`
+                ? `Minimum leave (${rules.allocation.minPTOToAllocate}) and unused leave policy satisfied.`
                 : !minPTOSatisfied
-                  ? `PTO consumed (${ptoSet.size}) is below minimum required (${rules.allocation.minPTOToAllocate}).`
-                  : `Unused PTO is disabled, but ${availablePTO - ptoSet.size} available PTO day(s) remain unallocated.`
+                  ? `Leave consumed (${ptoSet.size}) is below minimum required (${rules.allocation.minPTOToAllocate}).`
+                  : `Unused PTO is disabled, but ${effectiveAvailableLeave - ptoSet.size} available leave day(s) remain unallocated.`
     });
 
     // 9. Maximum consecutive PTO working days

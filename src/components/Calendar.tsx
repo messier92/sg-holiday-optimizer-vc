@@ -20,7 +20,10 @@ import {
     buildCalendarDays,
     extractICTPeriods,
     generateCandidateICTSchedules,
-    type AlgorithmId
+    partitionLeaveIntoOffInLieuAndPTO,
+    resolveSaturdayHolidays,
+    type AlgorithmId,
+    type SaturdayHolidayMode
 } from '@/core';
 import { useOptimization, type AppRoute } from '@/context/OptimizationContext';
 import { OptimizationRulesPanel } from './OptimizationRulesPanel';
@@ -64,6 +67,8 @@ export interface SingaporeCalendarGridProps {
     startDate: string;
     endDate: string;
     ptoDates: string[];
+    offInLieuDates?: string[];
+    offInLieuLabels?: Record<string, string>;
     ictDates?: string[];
     availableICTQuota?: number;
     continuousBreakDates?: Set<string>;
@@ -79,12 +84,15 @@ export function SingaporeCalendarGrid({
     startDate,
     endDate,
     ptoDates,
+    offInLieuDates = [],
+    offInLieuLabels = {},
     ictDates = [],
     availableICTQuota,
     continuousBreakDates = new Set(),
     compact = false
 }: SingaporeCalendarGridProps) {
     const ptoSet = useMemo(() => new Set(ptoDates), [ptoDates]);
+    const offInLieuSet = useMemo(() => new Set(offInLieuDates), [offInLieuDates]);
     const ictSet = useMemo(() => new Set(ictDates), [ictDates]);
 
     const ictPeriods = useMemo(() => {
@@ -107,6 +115,10 @@ export function SingaporeCalendarGrid({
                 <span>
                     <span className="inline-block mr-1.5 w-3 h-3 rounded-full bg-green-500/80 align-middle"></span>
                     PTO (Allocated / Suggested)
+                </span>
+                <span>
+                    <span className="inline-block mr-1.5 w-3 h-3 rounded-full bg-gradient-to-br from-amber-300 via-yellow-400 to-amber-500 border border-amber-600/50 shadow-sm align-middle"></span>
+                    Off-in-Lieu
                 </span>
                 <span>
                     <span className="inline-block mr-1.5 w-3 h-3 rounded-full bg-cyan-500 align-middle"></span>
@@ -189,7 +201,8 @@ export function SingaporeCalendarGrid({
                                     const holiday = PUBLIC_HOLIDAYS_2027.find(
                                         h => h.date === dateStr
                                     );
-                                    const isPTO = ptoSet.has(dateStr);
+                                    const isOffInLieu = offInLieuSet.has(dateStr);
+                                    const isPTO = !isOffInLieu && ptoSet.has(dateStr);
                                     const isICT = ictSet.has(dateStr);
                                     const isInContinuousBreak = continuousBreakDates.has(dateStr);
                                     const date = new Date(year, monthIndex, day);
@@ -198,6 +211,7 @@ export function SingaporeCalendarGrid({
                                     const isPast = dateStr < startDate;
                                     const isAfterEnd = dateStr > endDate;
                                     const isOutOfRange = isPast || isAfterEnd;
+                                    const oilLabel = offInLieuLabels[dateStr] ?? 'Off-in-Lieu';
 
                                     return (
                                         <div
@@ -217,9 +231,11 @@ export function SingaporeCalendarGrid({
                                                     ? 'bg-cyan-500 text-white font-bold shadow-md shadow-cyan-500/25'
                                                     : !isOutOfRange && holiday
                                                       ? 'bg-red-500 text-white font-bold shadow-md shadow-red-500/20'
-                                                      : !isOutOfRange && isPTO
-                                                        ? 'bg-green-500 text-white font-bold shadow-md shadow-green-500/20'
-                                                        : undefined
+                                                      : !isOutOfRange && isOffInLieu
+                                                        ? 'bg-gradient-to-br from-amber-300 via-yellow-400 to-amber-500 text-amber-950 font-bold shadow-md shadow-amber-500/30 border border-amber-500/50'
+                                                        : !isOutOfRange && isPTO
+                                                          ? 'bg-green-500 text-white font-bold shadow-md shadow-green-500/20'
+                                                          : undefined
                                             )}
                                             title={
                                                 isICT
@@ -227,15 +243,17 @@ export function SingaporeCalendarGrid({
                                                         ? `NS ICT (In-Camp Training • ${holiday.name})`
                                                         : 'NS ICT (In-Camp Training)'
                                                     : holiday?.name ??
-                                                      (isPTO
-                                                          ? 'Allocated / Suggested PTO'
-                                                          : isInContinuousBreak
-                                                            ? 'Part of Continuous Break'
-                                                            : undefined)
+                                                      (isOffInLieu
+                                                          ? oilLabel
+                                                          : isPTO
+                                                            ? 'Allocated / Suggested PTO'
+                                                            : isInContinuousBreak
+                                                              ? 'Part of Continuous Break'
+                                                              : undefined)
                                             }
                                         >
                                             {day}
-                                            {(holiday || isPTO || isICT || isInContinuousBreak) &&
+                                            {(holiday || isOffInLieu || isPTO || isICT || isInContinuousBreak) &&
                                                 !isOutOfRange && (
                                                     <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs bg-gray-900 text-white rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-50 pointer-events-none">
                                                         {isICT
@@ -244,9 +262,11 @@ export function SingaporeCalendarGrid({
                                                                 : 'NS ICT (In-Camp Training)'
                                                             : holiday
                                                               ? holiday.name
-                                                              : isPTO
-                                                                ? 'Allocated PTO'
-                                                                : 'Continuous Break'}
+                                                              : isOffInLieu
+                                                                ? oilLabel
+                                                                : isPTO
+                                                                  ? 'Allocated PTO'
+                                                                  : 'Continuous Break'}
                                                     </div>
                                                 )}
                                         </div>
@@ -276,6 +296,7 @@ export function Calendar() {
         toggleAlgorithm,
         selectedAlgorithmIds,
         rules,
+        setRules,
         results,
         progressMap,
         isRunning,
@@ -290,13 +311,39 @@ export function Calendar() {
         navigate
     } = useOptimization();
 
-    const { legacyPTODates, legacyICTDates, requiredWorkingDaysCount } = useMemo(() => {
+    const saturdayResolution = useMemo(
+        () => resolveSaturdayHolidays(PUBLIC_HOLIDAYS_2027, rules.saturdayHolidays),
+        [rules.saturdayHolidays]
+    );
+
+    const setSaturdayHolidayMode = (holidayDate: string, mode: SaturdayHolidayMode) => {
+        setRules(prev => {
+            const currentMode = prev.saturdayHolidays?.[holidayDate] ?? 'none';
+            const nextMode: SaturdayHolidayMode = currentMode === mode ? 'none' : mode;
+            return {
+                ...prev,
+                saturdayHolidays: {
+                    ...(prev.saturdayHolidays ?? {}),
+                    [holidayDate]: nextMode
+                }
+            };
+        });
+    };
+
+    const {
+        legacyPTODates,
+        legacyOffInLieuDates,
+        legacyICTDates,
+        requiredWorkingDaysCount,
+        creditedOilCount
+    } = useMemo(() => {
         const calDays = buildCalendarDays(
             startDate,
             endDate,
             PUBLIC_HOLIDAYS_2027,
             rules.restrictions,
-            rules.ict
+            rules.ict,
+            rules.saturdayHolidays
         );
         const candidateICTSchedules = generateCandidateICTSchedules(calDays, {
             startDate,
@@ -308,6 +355,8 @@ export function Calendar() {
         const defaultICTDates = candidateICTSchedules[0] ?? [];
         const excludedDates = new Set<string>(defaultICTDates);
         const requiredDates = new Set<string>();
+        const fixedOilDatesInRange: string[] = [];
+
         for (const d of calDays) {
             if (d.isBlackout) {
                 excludedDates.add(d.date);
@@ -315,28 +364,55 @@ export function Calendar() {
             if (d.isRequiredPTO) {
                 requiredDates.add(d.date);
             }
+            if (d.isFixedOffInLieu) {
+                fixedOilDatesInRange.push(d.date);
+            }
         }
+
+        const effectiveHolidaysForLegacy = [
+            ...PUBLIC_HOLIDAYS_2027,
+            ...Array.from(saturdayResolution.fixedOffInLieuMap.entries()).map(([d, label]) => ({
+                date: d,
+                name: label
+            }))
+        ];
+        const creditedOilEarnDates = saturdayResolution.creditedOffInLieuHolidays.map(
+            c => c.earnDate
+        );
+
         const availableBudget = Math.max(0, duration - rules.allocation.reservePTODays);
+        const rawLegacyLeave = getMaximizePTO(
+            startDate,
+            availableBudget,
+            effectiveHolidaysForLegacy,
+            endDate,
+            excludedDates,
+            requiredDates,
+            creditedOilEarnDates
+        );
+        const { creditedOILDates, regularPTODates } = partitionLeaveIntoOffInLieuAndPTO(
+            rawLegacyLeave,
+            PUBLIC_HOLIDAYS_2027,
+            rules.saturdayHolidays
+        );
+
         return {
-            legacyPTODates: getMaximizePTO(
-                startDate,
-                availableBudget,
-                PUBLIC_HOLIDAYS_2027,
-                endDate,
-                excludedDates,
-                requiredDates
-            ),
+            legacyPTODates: regularPTODates,
+            legacyOffInLieuDates: Array.from(
+                new Set([...fixedOilDatesInRange, ...creditedOILDates])
+            ).sort(),
             legacyICTDates: defaultICTDates,
-            requiredWorkingDaysCount: requiredDates.size
+            requiredWorkingDaysCount: requiredDates.size,
+            creditedOilCount: creditedOilEarnDates.length
         };
-    }, [startDate, endDate, duration, rules]);
+    }, [startDate, endDate, duration, rules, saturdayResolution]);
 
     const remainingPTO = Math.max(
         0,
-        duration - rules.allocation.reservePTODays - requiredWorkingDaysCount
+        duration - rules.allocation.reservePTODays + creditedOilCount - requiredWorkingDaysCount
     );
 
-    // Determine which PTO dates, ICT dates, and continuous break dates to render on the main calendar
+    // Determine which PTO dates, Off-in-Lieu dates, ICT dates, and continuous break dates to render on the main calendar
     const activeAlgoResult =
         activeCalendarSource !== 'legacy' && !isResultStale(activeCalendarSource)
             ? results[activeCalendarSource]
@@ -345,6 +421,23 @@ export function Calendar() {
     const displayedPTODates = activeAlgoResult
         ? activeAlgoResult.selectedPTODates
         : legacyPTODates;
+
+    const displayedOffInLieuDates = activeAlgoResult
+        ? activeAlgoResult.selectedOffInLieuDates
+        : legacyOffInLieuDates;
+
+    const offInLieuLabels = useMemo(() => {
+        const labels: Record<string, string> = {};
+        for (const [dateStr, label] of saturdayResolution.fixedOffInLieuMap.entries()) {
+            labels[dateStr] = label;
+        }
+        for (const d of displayedOffInLieuDates) {
+            if (!labels[d]) {
+                labels[d] = 'Off-in-Lieu (Credited from Saturday Public Holiday)';
+            }
+        }
+        return labels;
+    }, [saturdayResolution, displayedOffInLieuDates]);
 
     const displayedICTDates = activeAlgoResult
         ? activeAlgoResult.selectedICTDates
@@ -363,16 +456,25 @@ export function Calendar() {
             endDate,
             PUBLIC_HOLIDAYS_2027,
             rules.restrictions,
-            rules.ict
+            rules.ict,
+            rules.saturdayHolidays
         );
         const { continuousBreakDates: legacyBreakDates } = analyzeBreaks(
             calDays,
-            legacyPTODates,
+            [...legacyPTODates, ...legacyOffInLieuDates],
             rules.breakDuration,
             legacyICTDates
         );
         return new Set(legacyBreakDates);
-    }, [activeAlgoResult, startDate, endDate, legacyPTODates, legacyICTDates, rules]);
+    }, [
+        activeAlgoResult,
+        startDate,
+        endDate,
+        legacyPTODates,
+        legacyOffInLieuDates,
+        legacyICTDates,
+        rules
+    ]);
 
     const freshResultIds = ALL_ALGORITHMS.filter(
         id => results[id] && !isResultStale(id)
@@ -436,6 +538,8 @@ export function Calendar() {
                     startDate={startDate}
                     endDate={endDate}
                     ptoDates={displayedPTODates}
+                    offInLieuDates={displayedOffInLieuDates}
+                    offInLieuLabels={offInLieuLabels}
                     ictDates={displayedICTDates}
                     availableICTQuota={availableICTQuota}
                     continuousBreakDates={continuousBreakDates}
@@ -618,8 +722,8 @@ export function Calendar() {
                         )}
                     </div>
 
-                    {/* Section 2B: Existing Start Date, End Date, PTO Slider, and Stats */}
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    {/* Section 2B: Start Date, End Date, PTO Slider, Working/Non-Working Stats, and Saturday Public Holidays (Off-in-Lieu) */}
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                         <div className="space-y-6">
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
@@ -669,6 +773,16 @@ export function Calendar() {
                                         {duration} days
                                     </span>
                                 </div>
+                                {creditedOilCount > 0 && (
+                                    <div className="flex items-center justify-between mb-2 text-sm">
+                                        <span className="text-muted-foreground">
+                                            Credited Off-in-Lieu (PTO pool):
+                                        </span>
+                                        <span className="font-semibold text-amber-600 dark:text-amber-400">
+                                            +{creditedOilCount} day{creditedOilCount > 1 ? 's' : ''}
+                                        </span>
+                                    </div>
+                                )}
                                 <div className="flex items-center justify-between mb-2 text-sm">
                                     <span className="text-muted-foreground">
                                         Required PTO (from ranges):
@@ -708,9 +822,13 @@ export function Calendar() {
                                 const calDays = buildCalendarDays(
                                     startDate,
                                     endDate,
-                                    PUBLIC_HOLIDAYS_2027
+                                    PUBLIC_HOLIDAYS_2027,
+                                    rules.restrictions,
+                                    rules.ict,
+                                    rules.saturdayHolidays
                                 );
                                 const ptoSet = new Set(displayedPTODates);
+                                const oilSet = new Set(displayedOffInLieuDates);
                                 const ictSet = new Set(displayedICTDates);
 
                                 let working = 0;
@@ -723,6 +841,8 @@ export function Calendar() {
                                     if (
                                         d.isWeekend ||
                                         d.isPublicHoliday ||
+                                        d.isFixedOffInLieu ||
+                                        oilSet.has(d.date) ||
                                         ptoSet.has(d.date) ||
                                         ictSet.has(d.date)
                                     ) {
@@ -749,6 +869,17 @@ export function Calendar() {
                                             </span>
                                         </div>
 
+                                        {displayedOffInLieuDates.length > 0 && (
+                                            <div className="flex justify-between items-center pt-1 text-xs">
+                                                <span className="text-amber-700 dark:text-amber-300 font-semibold">
+                                                    Off-in-Lieu Days Active
+                                                </span>
+                                                <span className="font-bold text-amber-600 dark:text-amber-400">
+                                                    {displayedOffInLieuDates.length}
+                                                </span>
+                                            </div>
+                                        )}
+
                                         <div className="flex items-center justify-center gap-2 mt-4 pt-2 border-t border-white/10">
                                             <input
                                                 type="checkbox"
@@ -773,6 +904,90 @@ export function Calendar() {
                                     </>
                                 );
                             })()}
+                        </div>
+
+                        {/* Saturday Public Holidays (Off-in-Lieu) Container */}
+                        <div className="bg-amber-500/5 dark:bg-amber-500/10 rounded-xl p-5 border border-amber-500/30 flex flex-col justify-between space-y-3">
+                            <div>
+                                <div className="flex items-center justify-between gap-2 mb-1">
+                                    <h4 className="text-sm font-bold text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
+                                        <span className="inline-block w-2.5 h-2.5 rounded-full bg-gradient-to-br from-amber-300 via-yellow-400 to-amber-500 border border-amber-600/50"></span>
+                                        Saturday Public Holidays (Off-in-Lieu)
+                                    </h4>
+                                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-800 dark:text-amber-200">
+                                        {saturdayResolution.saturdayHolidayItems.length} in 2027
+                                    </span>
+                                </div>
+                                <p className="text-[11px] text-muted-foreground leading-snug">
+                                    Select at most one option per Saturday holiday. Credited Off-in-Lieu days are added to your PTO pool for use strictly after the holiday date and are prioritised before regular PTOs.
+                                </p>
+                            </div>
+
+                            <div className="space-y-2.5">
+                                {saturdayResolution.saturdayHolidayItems.map(item => {
+                                    const isNextWorkDay = item.mode === 'next_working_day';
+                                    const isCreditOil = item.mode === 'credit_oil';
+                                    const nextWorkDow =
+                                        new Date(`${item.nextWorkingDay}T00:00:00Z`).getUTCDay() ===
+                                        1
+                                            ? 'Mon'
+                                            : 'Tue';
+
+                                    return (
+                                        <div
+                                            key={item.date}
+                                            className="p-2.5 rounded-lg bg-white/60 dark:bg-black/25 border border-amber-500/25 space-y-1.5"
+                                        >
+                                            <div className="flex items-center justify-between gap-2">
+                                                <span className="text-xs font-bold text-foreground">
+                                                    {item.name}
+                                                </span>
+                                                <span className="text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+                                                    Sat, {item.date}
+                                                </span>
+                                            </div>
+
+                                            <div className="space-y-1 text-[11px]">
+                                                <label className="flex items-start gap-2 cursor-pointer select-none">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={isNextWorkDay}
+                                                        onChange={() =>
+                                                            setSaturdayHolidayMode(
+                                                                item.date,
+                                                                'next_working_day'
+                                                            )
+                                                        }
+                                                        className="mt-0.5 rounded border-amber-400 text-amber-600 focus:ring-amber-500"
+                                                    />
+                                                    <span>
+                                                        Following work day ({nextWorkDow},{' '}
+                                                        <strong>{item.nextWorkingDay}</strong>)
+                                                    </span>
+                                                </label>
+
+                                                <label className="flex items-start gap-2 cursor-pointer select-none">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={isCreditOil}
+                                                        onChange={() =>
+                                                            setSaturdayHolidayMode(
+                                                                item.date,
+                                                                'credit_oil'
+                                                            )
+                                                        }
+                                                        className="mt-0.5 rounded border-amber-400 text-amber-600 focus:ring-amber-500"
+                                                    />
+                                                    <span>
+                                                        Credit as Off-in-Lieu (+1 pool day after{' '}
+                                                        <strong>{item.date}</strong>)
+                                                    </span>
+                                                </label>
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
                         </div>
                     </div>
 

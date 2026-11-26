@@ -114,6 +114,12 @@ export function evaluateClosedBreakGain(
     };
 }
 
+export interface DPOffInLieuContext {
+    totalLeavePool: number;
+    availableRegularPTO: number;
+    countEarnedOILBeforeDate: (dateStr: string) => number;
+}
+
 /**
  * Generates valid next-day DP states from `state` when transitioning across `day`.
  */
@@ -121,7 +127,8 @@ export function expandDPStateTransitions(
     state: DPStateNode,
     day: CalendarDay,
     input: SharedOptimizationInput,
-    ictScheduleSet?: ReadonlySet<string>
+    ictScheduleSet?: ReadonlySet<string>,
+    oilContext?: DPOffInLieuContext
 ): DPStateNode[] {
     const { rules } = input;
     const minWorkSpacing = rules.distribution.minWorkingDaysBetweenBreaks;
@@ -274,7 +281,20 @@ export function expandDPStateTransitions(
         const spacingOk =
             state.curBreakPTO > 0 || (state.workCooldown === 0 && state.calCooldown === 0);
 
-        if (consecOk && spacingOk) {
+        let oilTimingOk = true;
+        let oilBonus = 0;
+        if (oilContext && oilContext.totalLeavePool > oilContext.availableRegularPTO) {
+            const usedAfterToday = oilContext.totalLeavePool - (state.remPTO - 1);
+            const maxAllowedUpToToday =
+                oilContext.availableRegularPTO + oilContext.countEarnedOILBeforeDate(day.date);
+            if (usedAfterToday > maxAllowedUpToToday) {
+                oilTimingOk = false;
+            } else if (oilContext.countEarnedOILBeforeDate(day.date) > 0) {
+                oilBonus = 0.25;
+            }
+        }
+
+        if (consecOk && spacingOk && oilTimingOk) {
             nextStates.push({
                 dayIndex: day.index + 1,
                 remPTO: state.remPTO - 1,
@@ -292,7 +312,7 @@ export function expandDPStateTransitions(
                 mediumCount: state.mediumCount,
                 longCount: state.longCount,
                 extendedCount: state.extendedCount,
-                accObjective: state.accObjective,
+                accObjective: state.accObjective + oilBonus,
                 totalBreakDaysOff: state.totalBreakDaysOff,
                 parent: state,
                 tookPTOOnPrevDay: true,

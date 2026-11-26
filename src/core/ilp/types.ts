@@ -17,6 +17,8 @@ export interface ILPModel {
     intervals: CandidateBreakInterval[];
     intervalsByStart: CandidateBreakInterval[][];
     availablePTO: number;
+    availableRegularPTO: number;
+    countEarnedOILBeforeDate: (dateStr: string) => number;
     minPTORequired: number;
     requiredWorkingDayIndices: number[];
     naturalQualifyingCount: number;

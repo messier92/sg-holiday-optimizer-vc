@@ -43,7 +43,8 @@ export async function solveWithILP(options: SolverOptions<ILPConfig>): Promise<O
         input.endDate,
         input.publicHolidays,
         input.rules.restrictions,
-        input.rules.ict
+        input.rules.ict,
+        input.rules.saturdayHolidays
     );
     const candidateICTSchedules = generateCandidateICTSchedules(baseCalendarDays, input);
 
@@ -134,6 +135,22 @@ export async function solveWithILP(options: SolverOptions<ILPConfig>): Promise<O
             for (let i = 0; i < startsHere.length; i++) {
                 const iv = startsHere[i];
                 if (iv.ptoCost > p) continue;
+
+                if (model.availablePTO > model.availableRegularPTO) {
+                    const usedBeforeW = B - p;
+                    let violatesOilTiming = false;
+                    for (let u = iv.workStartIdx; u <= iv.workEndIdx; u++) {
+                        const usedUpToU = usedBeforeW + (u - iv.workStartIdx + 1);
+                        const capAtU =
+                            model.availableRegularPTO +
+                            model.countEarnedOILBeforeDate(model.workingDays[u].date);
+                        if (usedUpToU > capAtU) {
+                            violatesOilTiming = true;
+                            break;
+                        }
+                    }
+                    if (violatesOilTiming) continue;
+                }
 
                 // Next allowed working day index after spacing
                 let nextW = Math.min(M, iv.workEndIdx + 1 + minWorkSpacing);
@@ -274,6 +291,7 @@ export async function solveWithILP(options: SolverOptions<ILPConfig>): Promise<O
                     input.rules.breakDuration[c].maxCount !== null)
         );
     const isNonAdditivePrimary =
+        model.availablePTO > model.availableRegularPTO ||
         input.rules.objectives.primary === 'maximize_pto_efficiency' ||
         input.rules.objectives.primary === 'maximize_break_distribution' ||
         input.rules.objectives.secondaries.prefer_evenly_distributed_breaks.enabled ||
@@ -373,6 +391,22 @@ export async function solveWithILP(options: SolverOptions<ILPConfig>): Promise<O
             for (const iv of candidates) {
                 if (prevIv && !areIntervalsCompatible(prevIv, iv, input.rules)) {
                     continue;
+                }
+
+                if (model.availablePTO > model.availableRegularPTO) {
+                    const usedBeforeW = B - remPTO;
+                    let violatesOilTiming = false;
+                    for (let u = iv.workStartIdx; u <= iv.workEndIdx; u++) {
+                        const usedUpToU = usedBeforeW + (u - iv.workStartIdx + 1);
+                        const capAtU =
+                            model.availableRegularPTO +
+                            model.countEarnedOILBeforeDate(model.workingDays[u].date);
+                        if (usedUpToU > capAtU) {
+                            violatesOilTiming = true;
+                            break;
+                        }
+                    }
+                    if (violatesOilTiming) continue;
                 }
 
                 let nextW = Math.min(M, iv.workEndIdx + 1 + minWorkSpacing);

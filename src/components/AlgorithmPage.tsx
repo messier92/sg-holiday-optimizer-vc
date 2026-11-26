@@ -49,6 +49,11 @@ export function AlgorithmPage({ algorithmId }: { algorithmId: AlgorithmId }) {
         return result.selectedPTODates;
     }, [result, stale]);
 
+    const displayedOffInLieu = useMemo(() => {
+        if (!result || stale) return [];
+        return result.selectedOffInLieuDates;
+    }, [result, stale]);
+
     const displayedICT = useMemo(() => {
         if (!result || stale) return [];
         return result.selectedICTDates;
@@ -324,6 +329,7 @@ export function AlgorithmPage({ algorithmId }: { algorithmId: AlgorithmId }) {
                     startDate={startDate}
                     endDate={endDate}
                     ptoDates={displayedPTO}
+                    offInLieuDates={displayedOffInLieu}
                     ictDates={displayedICT}
                     availableICTQuota={
                         rules.ict?.enabled
