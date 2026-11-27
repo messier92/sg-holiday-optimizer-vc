@@ -978,11 +978,10 @@ test('23. ICT Suite (Scenarios 11-16 & 19-20): Quota overflow, overlapping fixed
 });
 
 test('24. Saturday Public Holidays Off-in-Lieu: Next working day replacement (Monday or Tuesday) vs Credited Off-in-Lieu (used strictly after holiday date & prioritised before PTO)', async () => {
-    // 1. Verify Saturday public holiday detection and following working day resolution in 2027 + 1 Jan 2028:
+    // 1. Verify Saturday public holiday detection and following working day resolution in 2027 (excludes 2028-01-01 from checkboxes):
     // - 2027-02-06 (Sat) Chinese New Year (Day 1) -> Sun Feb 7 is CNY Day 2, Mon Feb 8 is CNY Holiday off-in-lieu -> Next working day is Tuesday 2027-02-09
     // - 2027-05-01 (Sat) Labour Day -> Next working day is Monday 2027-05-03
     // - 2027-12-25 (Sat) Christmas -> Next working day is Monday 2027-12-27
-    // - 2028-01-01 (Sat) New Year's Day (2028) -> Next working day is Monday 2028-01-03
     const resolution = resolveSaturdayHolidays(PUBLIC_HOLIDAYS_2027);
     assert.deepEqual(
         resolution.saturdayHolidayItems.map(h => ({
@@ -992,8 +991,7 @@ test('24. Saturday Public Holidays Off-in-Lieu: Next working day replacement (Mo
         [
             { date: '2027-02-06', nextWorkingDay: '2027-02-09' },
             { date: '2027-05-01', nextWorkingDay: '2027-05-03' },
-            { date: '2027-12-25', nextWorkingDay: '2027-12-27' },
-            { date: '2028-01-01', nextWorkingDay: '2028-01-03' }
+            { date: '2027-12-25', nextWorkingDay: '2027-12-27' }
         ]
     );
 
@@ -1080,16 +1078,15 @@ test('24. Saturday Public Holidays Off-in-Lieu: Next working day replacement (Mo
         );
     }
 
-    // 5. Verify 1 Jan 2028 (New Year's Day) and the first week of Jan 2028 (2028-01-01 to 2028-01-07) are included in break calculation
+    // 5. Verify 1 Jan 2028 (New Year's Day) and 2 Jan 2028 (Sunday) are included in leave allocation & break calculations
     const rulesNewYear2028 = createDefaultRules();
     rulesNewYear2028.saturdayHolidays = {
-        '2027-12-25': 'next_working_day', // Mon 2027-12-27
-        '2028-01-01': 'next_working_day'  // Mon 2028-01-03
+        '2027-12-25': 'next_working_day' // Mon 2027-12-27
     };
     const inputNewYear2028: SharedOptimizationInput = {
         startDate: '2027-12-25',
-        endDate: '2028-01-07',
-        ptoAllowance: 4, // Tue Dec 28 - Fri Dec 31 bridges Christmas weekend + Mon Dec 27 OIL to Sat Jan 1 2028 New Year + Sun Jan 2 + Mon Jan 3 OIL = 10-day break!
+        endDate: '2028-01-02',
+        ptoAllowance: 4, // Tue Dec 28 - Fri Dec 31 bridges Christmas weekend + Mon Dec 27 OIL to Sat Jan 1 2028 New Year + Sun Jan 2 = 9-day break!
         publicHolidays: PUBLIC_HOLIDAYS_2027,
         rules: rulesNewYear2028
     };
@@ -1097,10 +1094,11 @@ test('24. Saturday Public Holidays Off-in-Lieu: Next working day replacement (Mo
     for (const id of ALL_ALGOS) {
         assertCommonInvariants(resNewYear2028[id], inputNewYear2028);
         assert.equal(resNewYear2028[id].totalPTOConsumed, 4);
-        assert.deepEqual(resNewYear2028[id].fixedOffInLieuDates, ['2027-12-27', '2028-01-03']);
-        assert.ok(
-            resNewYear2028[id].longestContinuousBreak >= 10,
-            `${id}: expected at least a 10-day continuous break bridging Dec 25 2027 through Jan 3 2028, got ${resNewYear2028[id].longestContinuousBreak}`
+        assert.deepEqual(resNewYear2028[id].fixedOffInLieuDates, ['2027-12-27']);
+        assert.equal(
+            resNewYear2028[id].longestContinuousBreak,
+            9,
+            `${id}: expected a 9-day continuous break bridging Dec 25 2027 through Jan 2 2028, got ${resNewYear2028[id].longestContinuousBreak}`
         );
     }
 });

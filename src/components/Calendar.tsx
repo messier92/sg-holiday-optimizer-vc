@@ -177,7 +177,7 @@ export function SingaporeCalendarGrid({
                         >
                             <h3 className="text-xl font-bold mb-4 text-center">
                                 {monthName}
-                                {monthIndex === 11 && endDate >= `${year + 1}-01-01` && (
+                                {monthIndex === 11 && (
                                     <span className="block text-xs font-semibold text-indigo-600 dark:text-indigo-400 mt-0.5">
                                         + 1–7 Jan {year + 1} (New Year Week)
                                     </span>
@@ -281,8 +281,8 @@ export function SingaporeCalendarGrid({
                                 })}
                             </div>
 
-                            {/* Next 1 week after 31st December: 1 Jan 2028 – 7 Jan 2028 */}
-                            {monthIndex === 11 && endDate >= `${year + 1}-01-01` && (() => {
+                            {/* Next 1 week after 31st December: 1 Jan 2028 – 7 Jan 2028 (1–2 Jan included in calculations; 3–7 Jan cosmetic) */}
+                            {monthIndex === 11 && (() => {
                                 const nextYear = year + 1;
                                 const firstDayJan = getFirstDayOfMonth(nextYear, 0);
                                 const janPaddingDays = Array.from({ length: firstDayJan }, () => null);
@@ -299,84 +299,42 @@ export function SingaporeCalendarGrid({
                                             ))}
                                             {janWeekDays.map(day => {
                                                 const dateStr = `${nextYear}-01-${String(day).padStart(2, '0')}`;
-                                                const holiday = PUBLIC_HOLIDAYS_2027.find(
-                                                    h => h.date === dateStr
-                                                );
-                                                const isOffInLieu = offInLieuSet.has(dateStr);
-                                                const isPTO = !isOffInLieu && ptoSet.has(dateStr);
-                                                const isICT = ictSet.has(dateStr);
+                                                const isNewYear2028 = dateStr === `${nextYear}-01-01`;
                                                 const isInContinuousBreak =
-                                                    continuousBreakDates.has(dateStr);
+                                                    day <= 2 && continuousBreakDates.has(dateStr);
                                                 const date = new Date(nextYear, 0, day);
                                                 const isWeekend =
                                                     date.getDay() === 0 || date.getDay() === 6;
-
-                                                const isPast = dateStr < startDate;
-                                                const isAfterEnd = dateStr > endDate;
-                                                const isOutOfRange = isPast || isAfterEnd;
-                                                const oilLabel =
-                                                    offInLieuLabels[dateStr] ?? 'Off-in-Lieu';
 
                                                 return (
                                                     <div
                                                         key={`jan-${day}`}
                                                         className={cn(
                                                             'aspect-square flex items-center justify-center rounded-lg transition-colors relative group cursor-default',
-                                                            isOutOfRange &&
-                                                                'opacity-25 line-through cursor-not-allowed',
-                                                            !isOutOfRange &&
-                                                                isInContinuousBreak &&
+                                                            isInContinuousBreak &&
                                                                 'ring-2 ring-amber-400/75 ring-offset-1 ring-offset-transparent',
-                                                            !isOutOfRange &&
-                                                                isWeekend &&
-                                                                !isICT &&
-                                                                'bg-indigo-500/5 text-indigo-700 dark:text-indigo-300',
-                                                            !isOutOfRange && isICT
-                                                                ? 'bg-cyan-500 text-white font-bold shadow-md shadow-cyan-500/25'
-                                                                : !isOutOfRange && holiday
-                                                                  ? 'bg-red-500 text-white font-bold shadow-md shadow-red-500/20'
-                                                                  : !isOutOfRange && isOffInLieu
-                                                                    ? 'bg-gradient-to-br from-amber-300 via-yellow-400 to-amber-500 text-amber-950 font-bold shadow-md shadow-amber-500/30 border border-amber-500/50'
-                                                                    : !isOutOfRange && isPTO
-                                                                      ? 'bg-green-500 text-white font-bold shadow-md shadow-green-500/20'
-                                                                      : undefined
+                                                            isNewYear2028
+                                                                ? 'bg-gradient-to-br from-amber-300 via-yellow-400 to-amber-500 text-amber-950 font-bold shadow-md shadow-amber-500/30 border border-amber-500/50'
+                                                                : isWeekend
+                                                                  ? 'bg-indigo-500/5 text-indigo-700 dark:text-indigo-300'
+                                                                  : undefined
                                                         )}
                                                         title={
-                                                            isICT
-                                                                ? holiday
-                                                                    ? `NS ICT (In-Camp Training • ${holiday.name})`
-                                                                    : 'NS ICT (In-Camp Training)'
-                                                                : holiday?.name ??
-                                                                  (isOffInLieu
-                                                                      ? oilLabel
-                                                                      : isPTO
-                                                                        ? 'Allocated / Suggested PTO'
-                                                                        : isInContinuousBreak
-                                                                          ? 'Part of Continuous Break'
-                                                                          : undefined)
+                                                            isNewYear2028
+                                                                ? "New Year's Day (2028)"
+                                                                : isInContinuousBreak
+                                                                  ? 'Part of Continuous Break'
+                                                                  : undefined
                                                         }
                                                     >
                                                         {day}
-                                                        {(holiday ||
-                                                            isOffInLieu ||
-                                                            isPTO ||
-                                                            isICT ||
-                                                            isInContinuousBreak) &&
-                                                            !isOutOfRange && (
-                                                                <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs bg-gray-900 text-white rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-50 pointer-events-none">
-                                                                    {isICT
-                                                                        ? holiday
-                                                                            ? `NS ICT (${holiday.name})`
-                                                                            : 'NS ICT (In-Camp Training)'
-                                                                        : holiday
-                                                                          ? holiday.name
-                                                                          : isOffInLieu
-                                                                            ? oilLabel
-                                                                            : isPTO
-                                                                              ? 'Allocated PTO'
-                                                                              : 'Continuous Break'}
-                                                                </div>
-                                                            )}
+                                                        {(isNewYear2028 || isInContinuousBreak) && (
+                                                            <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs bg-gray-900 text-white rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-50 pointer-events-none">
+                                                                {isNewYear2028
+                                                                    ? "New Year's Day (2028)"
+                                                                    : 'Continuous Break'}
+                                                            </div>
+                                                        )}
                                                     </div>
                                                 );
                                             })}
@@ -907,7 +865,7 @@ export function Calendar() {
                                         Saturday Public Holidays (Off-in-Lieu)
                                     </h4>
                                     <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-800 dark:text-amber-200">
-                                        {saturdayResolution.saturdayHolidayItems.length} in 2027–Jan 2028
+                                        {saturdayResolution.saturdayHolidayItems.length} in 2027
                                     </span>
                                 </div>
                                 <p className="text-[11px] text-muted-foreground leading-snug">

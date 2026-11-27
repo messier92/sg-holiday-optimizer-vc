@@ -128,6 +128,7 @@ export function resolveSaturdayHolidays(
     const sortedHolidays = [...publicHolidays].sort((a, b) => a.date.localeCompare(b.date));
 
     for (const h of sortedHolidays) {
+        if (!h.date.startsWith('2027-')) continue; // Exclude 2028 holidays (e.g. 2028-01-01) from 2027 Off-in-Lieu checkboxes
         const ms = dateToUTCMs(h.date);
         const dow = new Date(ms).getUTCDay();
         if (dow !== 6) continue; // Only Saturday public holidays

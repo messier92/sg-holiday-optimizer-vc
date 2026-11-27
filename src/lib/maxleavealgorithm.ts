@@ -24,8 +24,8 @@ export function getMaximizePTO(
     start.setHours(0, 0, 0, 0);
     const year = start.getFullYear();
 
-    // Use endDate if provided, otherwise default to 1 week after 31st December (Jan 7 of following year)
-    const endOfYear = endDate ? new Date(endDate) : new Date(year + 1, 0, 7);
+    // Use endDate if provided, otherwise default to 2 Jan of following year (including 1st & 2nd Jan 2028)
+    const endOfYear = endDate ? new Date(endDate) : new Date(year + 1, 0, 2);
     endOfYear.setHours(0, 0, 0, 0);
 
     const ONE_DAY_MS = 24 * 60 * 60 * 1000;
