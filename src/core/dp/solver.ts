@@ -3,7 +3,11 @@ import {
     computeUsableCreditedOIL,
     generateCandidateICTSchedules
 } from '../shared/calendar/index.ts';
-import { checkUpfrontFeasibility, isAllocationHardValid } from '../shared/constraints/index.ts';
+import {
+    checkUpfrontFeasibility,
+    isAllocationHardValid,
+    solveCategoryConstrainedIntervals
+} from '../shared/constraints/index.ts';
 import { compareEvaluations, evaluateObjective } from '../shared/objectives/index.ts';
 import { buildOptimizationResult } from '../shared/results/index.ts';
 import type { DPConfig, OptimizationResult, SolverOptions } from '../shared/types/index.ts';
@@ -294,6 +298,32 @@ export async function solveWithDP(options: SolverOptions<DPConfig>): Promise<Opt
                 }
                 checkedCount++;
                 if (checkedCount >= 120) break;
+            }
+        }
+
+        if (trackGlobalCounts) {
+            const categorySeeded = solveCategoryConstrainedIntervals(
+                calendarDays,
+                input,
+                candidateICTDates,
+                true
+            );
+            if (
+                categorySeeded &&
+                isAllocationHardValid(calendarDays, categorySeeded, input, candidateICTDates)
+            ) {
+                const ev = evaluateObjective(
+                    calendarDays,
+                    categorySeeded,
+                    input,
+                    true,
+                    candidateICTDates
+                );
+                if (globalBestPTO === null || compareEvaluations(ev, globalBestEval, true) > 0) {
+                    globalBestPTO = categorySeeded;
+                    globalBestICT = candidateICTDates;
+                    globalBestEval = ev;
+                }
             }
         }
     }

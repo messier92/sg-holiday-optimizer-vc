@@ -7,6 +7,7 @@ import {
     createDefaultAlgorithmConfigs,
     createDefaultRules,
     evaluateObjective,
+    generateSuggestedBreakPermutations,
     isAllocationHardValid,
     resolveSaturdayHolidays,
     runAlgorithmById,
@@ -1125,5 +1126,34 @@ test('24. Saturday Public Holidays Off-in-Lieu: Next working day replacement (Mo
             `${id}: expected Christmas Off-in-Lieu to be placed on 2027-12-27 instead of 2027-12-31`
         );
         assert.deepEqual(resXmasOil[id].selectedOffInLieuDates, ['2027-12-27']);
+    }
+
+    // 7. Verify Suggested Break Permutations for 20 PTO days (e.g. 1 Extended break (14d) + 1 Short break (4d))
+    const rulesPerm = createDefaultRules();
+    const calDays2027 = buildCalendarDays('2027-01-01', '2028-01-02', PUBLIC_HOLIDAYS_2027, rulesPerm.restrictions);
+    const perms20 = generateSuggestedBreakPermutations(calDays2027, 20, rulesPerm);
+    assert.ok(perms20.length >= 4, 'Expected at least 4 suggested break permutations for 20 PTO days');
+    const extAndShort = perms20.find(
+        p => p.counts.extended === 1 && p.counts.short === 1 && p.counts.medium === 0 && p.counts.long === 0
+    );
+    assert.ok(extAndShort, 'Expected 1 Extended break (14d) + 1 Short break (4d) permutation for 20 PTO days');
+
+    rulesPerm.breakDuration.extended.enabled = true;
+    rulesPerm.breakDuration.extended.minCount = 1;
+    rulesPerm.breakDuration.short.enabled = true;
+    rulesPerm.breakDuration.short.minCount = 1;
+    const inputPerm: SharedOptimizationInput = {
+        startDate: '2027-01-01',
+        endDate: '2028-01-02',
+        ptoAllowance: 20,
+        publicHolidays: PUBLIC_HOLIDAYS_2027,
+        rules: rulesPerm
+    };
+    const resPerm = await runAllFive(inputPerm);
+    for (const id of ALL_ALGOS) {
+        assertCommonInvariants(resPerm[id], inputPerm);
+        assert.equal(resPerm[id].totalPTOConsumed, 20, `${id}: expected 20 PTO days consumed`);
+        assert.ok(resPerm[id].categoryCounts.extended >= 1, `${id}: expected at least 1 Extended break (>=14d)`);
+        assert.ok(resPerm[id].categoryCounts.short >= 1, `${id}: expected at least 1 Short break (>=4d)`);
     }
 });

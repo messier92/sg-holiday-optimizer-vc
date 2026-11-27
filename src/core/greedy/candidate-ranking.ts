@@ -119,10 +119,16 @@ export function generateAndEvaluateGreedyCandidates(
     // Check if any minimum break count or category count is currently unsatisfied
     const needsQualifyingBreaks =
         baseAnalysis.qualifyingBreaks.length < rules.distribution.minNumberOfBreaks;
-    const unsatisfiedCategories = (['short', 'medium', 'long', 'extended'] as const).filter(
+    const unsatisfiedCategories = (['extended', 'long', 'medium', 'short'] as const).filter(
         c =>
             rules.breakDuration[c].enabled &&
             baseAnalysis.categoryCounts[c] < rules.breakDuration[c].minCount
+    );
+    const satisfiedCategories = (['extended', 'long', 'medium', 'short'] as const).filter(
+        c =>
+            rules.breakDuration[c].enabled &&
+            rules.breakDuration[c].minCount > 0 &&
+            baseAnalysis.categoryCounts[c] >= rules.breakDuration[c].minCount
     );
 
     const candidateDateGroups: Array<{
@@ -145,11 +151,11 @@ export function generateAndEvaluateGreedyCandidates(
         candidateDateGroups.push({ dates: [w.date], kind });
     }
 
-    // 2. Contiguous multi-day working opportunities (2 up to min(remainingPTO, 10))
+    // 2. Contiguous multi-day working opportunities (2 up to min(remainingPTO, 20))
     const maxCluster = Math.min(
         remainingPTO,
-        rules.allocation.maxConsecutivePTOWorkingDays ?? 10,
-        10
+        rules.allocation.maxConsecutivePTOWorkingDays ?? 20,
+        20
     );
     for (let a = 0; a < M; a++) {
         if (!isWorkingDayAllowedForPTO(workingDays[a], rules, currentICTSet)) continue;
@@ -199,6 +205,18 @@ export function generateAndEvaluateGreedyCandidates(
             rules.breakDuration,
             currentICTSet
         );
+        // Never allow a candidate step to break an already-satisfied category minCount
+        let breaksSatisfiedCategory = false;
+        for (const satCat of satisfiedCategories) {
+            if (nextAnalysis.categoryCounts[satCat] < rules.breakDuration[satCat].minCount) {
+                breaksSatisfiedCategory = true;
+                break;
+            }
+        }
+        if (breaksSatisfiedCategory) {
+            continue;
+        }
+
         const nextEval = evaluateObjective(calendarDays, nextSet, input, true, currentICTSet);
 
         const deltaCalendarDaysOff =
@@ -214,13 +232,13 @@ export function generateAndEvaluateGreedyCandidates(
         const deltaObjectiveScore = nextEval.combinedScore - baseEval.combinedScore;
 
         let helpsUnsatisfiedRequirement = false;
-        if (needsQualifyingBreaks && deltaQualifyingBreaks > 0) {
-            helpsUnsatisfiedRequirement = true;
-        }
-        for (const cat of unsatisfiedCategories) {
-            if (nextAnalysis.categoryCounts[cat] > baseAnalysis.categoryCounts[cat]) {
+        if (unsatisfiedCategories.length > 0) {
+            const topCat = unsatisfiedCategories[0];
+            if (nextAnalysis.categoryCounts[topCat] > baseAnalysis.categoryCounts[topCat]) {
                 helpsUnsatisfiedRequirement = true;
             }
+        } else if (needsQualifyingBreaks && deltaQualifyingBreaks > 0) {
+            helpsUnsatisfiedRequirement = true;
         }
 
         evaluated.push({

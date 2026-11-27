@@ -4,6 +4,7 @@ import {
     computeUsableCreditedOIL,
     diffCalendarDays,
     extractICTPeriods,
+    generateCandidateBreakIntervals,
     generateCandidateICTSchedules,
     getMaxConsecutivePTORun,
     isDateInProhibitedRange,
@@ -11,7 +12,14 @@ import {
     partitionLeaveIntoOffInLieuAndPTO,
     type CandidateBreakInterval
 } from '../calendar/index.ts';
+import {
+    compareEvaluations,
+    computeIntervalObjectiveWeight,
+    evaluateObjective
+} from '../objectives/index.ts';
 import type {
+    BreakCategoryCounts,
+    BreakCategoryName,
     BreakDetail,
     CalendarDay,
     SharedOptimizationInput,
@@ -635,4 +643,513 @@ export function isAllocationHardValid(
     }
 
     return true;
+}
+
+export interface SuggestedBreakPermutation {
+    id: string;
+    label: string;
+    counts: BreakCategoryCounts;
+    totalTargetBreaks: number;
+    minCalendarDaysInTargets: number;
+    estimatedPTOForTargets: number;
+    estimatedWeekendAndHolidayDays: number;
+    flexibleRemainingPTO: number;
+}
+
+/**
+ * Generates feasible, user-selectable break permutations for the current total leave pool
+ * (PTO slider + credited Off-in-Lieu) and custom Short / Medium / Long / Extended break definitions,
+ * factoring in weekends and Singapore public holidays on the 2027 calendar.
+ */
+export function generateSuggestedBreakPermutations(
+    calendarDays: CalendarDay[],
+    totalLeavePool: number,
+    rules: SharedOptimizationRules
+): SuggestedBreakPermutation[] {
+    if (totalLeavePool <= 0 || calendarDays.length === 0) {
+        return [];
+    }
+
+    const dShort = Math.max(1, rules.breakDuration.short.minDuration);
+    const dMed = Math.max(dShort + 1, rules.breakDuration.medium.minDuration);
+    const dLong = Math.max(dMed + 1, rules.breakDuration.long.minDuration);
+    const dExt = Math.max(dLong + 1, rules.breakDuration.extended.minDuration);
+
+    // Estimate realistic PTO cost of a break of D calendar days when aligned with weekends & public holidays
+    const estimateBreakPTO = (calDays: number): { pto: number; freeDays: number } => {
+        const fullWeeks = Math.floor(calDays / 7);
+        const rem = calDays % 7;
+        // A break starting on Saturday spans 2 weekend days per full week plus up to 2 trailing weekend days
+        const weekendDays = fullWeeks * 2 + Math.min(2, rem);
+        // Holiday-bridged breaks in 2027 typically include 1 public holiday (or up to 2 on major holiday weeks)
+        const holidayDays = calDays >= 4 ? 1 : 0;
+        const freeDays = Math.min(calDays - 1, weekendDays + holidayDays);
+        const pto = Math.max(1, calDays - freeDays);
+        return { pto, freeDays };
+    };
+
+    const costExt = estimateBreakPTO(dExt);
+    const costLong = estimateBreakPTO(dLong);
+    const costMed = estimateBreakPTO(dMed);
+    const costShort = estimateBreakPTO(dShort);
+
+    // Candidate permutation templates (extended, long, medium, short) ordered to offer diverse choices
+    const candidateTuples: BreakCategoryCounts[] = [
+        // 1. Extended + Short (e.g., 1 Extended (14d) + 1 Short (4d))
+        { extended: 1, long: 0, medium: 0, short: 1 },
+        // 2. Extended + Medium + Short
+        { extended: 1, long: 0, medium: 1, short: 1 },
+        // 3. Extended + 2 Short
+        { extended: 1, long: 0, medium: 0, short: 2 },
+        // 4. Two Extended breaks
+        { extended: 2, long: 0, medium: 0, short: 0 },
+        // 5. Extended + Long
+        { extended: 1, long: 1, medium: 0, short: 0 },
+        // 6. Long + Medium + Short
+        { extended: 0, long: 1, medium: 1, short: 1 },
+        // 7. Long + 2 Short
+        { extended: 0, long: 1, medium: 0, short: 2 },
+        // 8. Two Long + 1 Short
+        { extended: 0, long: 2, medium: 0, short: 1 },
+        // 9. Two Medium + 2 Short
+        { extended: 0, long: 0, medium: 2, short: 2 },
+        // 10. 1 Medium + 2 Short
+        { extended: 0, long: 0, medium: 1, short: 2 },
+        // 11. 1 Medium + 1 Short
+        { extended: 0, long: 0, medium: 1, short: 1 },
+        // 12. Frequent Short Long-Weekend Breaks
+        {
+            extended: 0,
+            long: 0,
+            medium: 0,
+            short: Math.max(1, Math.min(4, Math.floor(totalLeavePool / Math.max(1, costShort.pto))))
+        }
+    ];
+
+    const seenIds = new Set<string>();
+    const results: SuggestedBreakPermutation[] = [];
+
+    for (const c of candidateTuples) {
+        const totalBreaks = c.extended + c.long + c.medium + c.short;
+        if (totalBreaks <= 0 || totalBreaks > 6) continue;
+
+        const id = `${c.extended}_${c.long}_${c.medium}_${c.short}`;
+        if (seenIds.has(id)) continue;
+
+        const estPTO =
+            c.extended * costExt.pto +
+            c.long * costLong.pto +
+            c.medium * costMed.pto +
+            c.short * costShort.pto;
+
+        // Ensure the target permutation fits comfortably within the user's PTO + Off-in-Lieu pool
+        if (estPTO > totalLeavePool) continue;
+
+        const estFree =
+            c.extended * costExt.freeDays +
+            c.long * costLong.freeDays +
+            c.medium * costMed.freeDays +
+            c.short * costShort.freeDays;
+
+        const minCalDays =
+            c.extended * dExt + c.long * dLong + c.medium * dMed + c.short * dShort;
+
+        const parts: string[] = [];
+        if (c.extended > 0) {
+            parts.push(
+                `${c.extended} Extended break${c.extended > 1 ? 's' : ''} (${dExt}d)`
+            );
+        }
+        if (c.long > 0) {
+            parts.push(`${c.long} Long break${c.long > 1 ? 's' : ''} (${dLong}d)`);
+        }
+        if (c.medium > 0) {
+            parts.push(`${c.medium} Medium break${c.medium > 1 ? 's' : ''} (${dMed}d)`);
+        }
+        if (c.short > 0) {
+            parts.push(`${c.short} Short break${c.short > 1 ? 's' : ''} (${dShort}d)`);
+        }
+
+        seenIds.add(id);
+        results.push({
+            id,
+            label: parts.join(' + '),
+            counts: c,
+            totalTargetBreaks: totalBreaks,
+            minCalendarDaysInTargets: minCalDays,
+            estimatedPTOForTargets: estPTO,
+            estimatedWeekendAndHolidayDays: estFree,
+            flexibleRemainingPTO: Math.max(0, totalLeavePool - estPTO)
+        });
+
+        if (results.length >= 6) break;
+    }
+
+    return results;
+}
+
+/**
+ * Solves for an optimal valid PTO allocation when break category counts (e.g. from a selected break permutation)
+ * or global break count bounds are active.
+ * Locks in mutually compatible intervals for each required break category (from longest duration to shortest)
+ * and uses exact dynamic programming over the remaining unblocked working days to pack the remaining PTO budget.
+ */
+export function solveCategoryConstrainedIntervals(
+    calendarDays: CalendarDay[],
+    input: SharedOptimizationInput,
+    selectedICTDates: string[] = [],
+    enableLexicographic = true
+): string[] | null {
+    const { rules, ptoAllowance, publicHolidays } = input;
+    const availableRegularPTO = Math.max(0, ptoAllowance - rules.allocation.reservePTODays);
+    const { usableCreditedOILCount } = computeUsableCreditedOIL(
+        calendarDays,
+        rules,
+        publicHolidays,
+        selectedICTDates
+    );
+    const B = availableRegularPTO + usableCreditedOILCount;
+    const minPTORequired = rules.allocation.allowUnusedPTO
+        ? rules.allocation.minPTOToAllocate
+        : B;
+
+    const { workingDays, intervals: rawIntervals } = generateCandidateBreakIntervals(
+        calendarDays,
+        rules,
+        B,
+        selectedICTDates
+    );
+    const M = workingDays.length;
+    if (M === 0 || B === 0) {
+        return isAllocationHardValid(calendarDays, [], input, selectedICTDates) ? [] : null;
+    }
+
+    const minWorkSpacing = Math.max(1, rules.distribution.minWorkingDaysBetweenBreaks);
+    const requiredWorkIndices = workingDays
+        .filter(w => w.isRequiredPTO)
+        .map(w => w.workingDayIndex);
+
+    // Filter out intervals that violate spacing against required PTO working days
+    const validIntervals: CandidateBreakInterval[] = [];
+    for (const iv of rawIntervals) {
+        let conflict = false;
+        for (const rIdx of requiredWorkIndices) {
+            if (rIdx >= iv.workStartIdx && rIdx <= iv.workEndIdx) continue;
+            const dist =
+                rIdx < iv.workStartIdx ? iv.workStartIdx - rIdx - 1 : rIdx - iv.workEndIdx - 1;
+            if (dist < minWorkSpacing) {
+                conflict = true;
+                break;
+            }
+        }
+        if (!conflict) {
+            validIntervals.push({ ...iv, id: validIntervals.length });
+        }
+    }
+
+    const zeroAnalysis = analyzeBreaks(
+        calendarDays,
+        [],
+        rules.breakDuration,
+        selectedICTDates
+    );
+
+    const catOrder: BreakCategoryName[] = ['extended', 'long', 'medium', 'short'];
+    const neededByCat: Record<BreakCategoryName, number> = {
+        extended: rules.breakDuration.extended.enabled
+            ? Math.max(
+                  0,
+                  rules.breakDuration.extended.minCount - zeroAnalysis.categoryCounts.extended
+              )
+            : 0,
+        long: rules.breakDuration.long.enabled
+            ? Math.max(0, rules.breakDuration.long.minCount - zeroAnalysis.categoryCounts.long)
+            : 0,
+        medium: rules.breakDuration.medium.enabled
+            ? Math.max(
+                  0,
+                  rules.breakDuration.medium.minCount - zeroAnalysis.categoryCounts.medium
+              )
+            : 0,
+        short: rules.breakDuration.short.enabled
+            ? Math.max(0, rules.breakDuration.short.minCount - zeroAnalysis.categoryCounts.short)
+            : 0
+    };
+
+    const totalCalDays = calendarDays.length;
+    const weights = validIntervals.map(iv =>
+        computeIntervalObjectiveWeight(iv, rules, totalCalDays, enableLexicographic)
+    );
+
+    // Group candidate intervals by primaryCategory, sorted by efficiency & objective weight
+    const candidatesByCat: Record<BreakCategoryName, CandidateBreakInterval[]> = {
+        extended: [],
+        long: [],
+        medium: [],
+        short: []
+    };
+
+    for (const iv of validIntervals) {
+        if (iv.primaryCategory !== 'Uncategorized') {
+            candidatesByCat[iv.primaryCategory].push(iv);
+        }
+    }
+
+    for (const cat of catOrder) {
+        candidatesByCat[cat].sort((a, b) => {
+            // Prefer intervals that cover required PTO working days first, then lowest PTO cost for that category, then highest calDuration
+            if (b.coversRequiredCount !== a.coversRequiredCount) {
+                return b.coversRequiredCount - a.coversRequiredCount;
+            }
+            const effA = a.calDuration / Math.max(1, a.ptoCost);
+            const effB = b.calDuration / Math.max(1, b.ptoCost);
+            if (Math.abs(effB - effA) > 0.15) return effB - effA;
+            if (a.ptoCost !== b.ptoCost) return a.ptoCost - b.ptoCost;
+            return weights[b.id] - weights[a.id];
+        });
+    }
+
+    const areAllPairwiseCompatible = (list: CandidateBreakInterval[]): boolean => {
+        for (let i = 0; i < list.length; i++) {
+            for (let j = i + 1; j < list.length; j++) {
+                const a = list[i];
+                const b = list[j];
+                const ok =
+                    a.workEndIdx < b.workStartIdx
+                        ? areIntervalsCompatible(a, b, rules)
+                        : b.workEndIdx < a.workStartIdx
+                          ? areIntervalsCompatible(b, a, rules)
+                          : false;
+                if (!ok) return false;
+            }
+        }
+        return true;
+    };
+
+    // Build required category slot list, e.g. ['extended', 'short']
+    const requiredSlots: BreakCategoryName[] = [];
+    for (const cat of catOrder) {
+        for (let k = 0; k < neededByCat[cat]; k++) {
+            requiredSlots.push(cat);
+        }
+    }
+
+    // Collect up to 16 diverse, valid seed combinations satisfying all requiredSlots
+    const seedCombinations: CandidateBreakInterval[][] = [];
+    const currentSeed: CandidateBreakInterval[] = [];
+
+    const findSeeds = (slotIdx: number, usedPTO: number, lastIdByCat: Record<BreakCategoryName, number>) => {
+        if (seedCombinations.length >= 16) return;
+        if (slotIdx >= requiredSlots.length) {
+            seedCombinations.push([...currentSeed]);
+            return;
+        }
+        const cat = requiredSlots[slotIdx];
+        const pool = candidatesByCat[cat];
+        const limit = Math.min(pool.length, 18);
+
+        for (let i = 0; i < limit; i++) {
+            const iv = pool[i];
+            if (slotIdx > 0 && requiredSlots[slotIdx - 1] === cat && iv.id <= lastIdByCat[cat]) {
+                continue;
+            }
+            if (usedPTO + iv.ptoCost > B) continue;
+            currentSeed.push(iv);
+            if (areAllPairwiseCompatible(currentSeed)) {
+                const prevLast = lastIdByCat[cat];
+                lastIdByCat[cat] = iv.id;
+                findSeeds(slotIdx + 1, usedPTO + iv.ptoCost, lastIdByCat);
+                lastIdByCat[cat] = prevLast;
+            }
+            currentSeed.pop();
+            if (seedCombinations.length >= 16) return;
+        }
+    };
+
+    findSeeds(0, 0, { extended: -1, long: -1, medium: -1, short: -1 });
+
+    if (seedCombinations.length === 0) {
+        return null;
+    }
+
+    const isRequiredWorkDay = new Uint8Array(M);
+    for (const rIdx of requiredWorkIndices) isRequiredWorkDay[rIdx] = 1;
+
+    const intervalsByStart: CandidateBreakInterval[][] = Array.from({ length: M }, () => []);
+    for (const iv of validIntervals) {
+        intervalsByStart[iv.workStartIdx].push(iv);
+    }
+
+    let bestDates: string[] | null = null;
+    let bestEval = evaluateObjective(calendarDays, [], input, enableLexicographic, selectedICTDates);
+
+    // For each seed combination, pack the remaining PTO budget across compatible intervals using suffix DP
+    for (const seed of seedCombinations) {
+        const seedCost = seed.reduce((s, iv) => s + iv.ptoCost, 0);
+        const remB = B - seedCost;
+
+        // Identify which intervals in validIntervals are compatible with every interval in `seed`
+        const isCompatibleWithSeed = new Uint8Array(validIntervals.length);
+        for (const iv of validIntervals) {
+            let ok = true;
+            for (const sIv of seed) {
+                const compat =
+                    iv.workEndIdx < sIv.workStartIdx
+                        ? areIntervalsCompatible(iv, sIv, rules)
+                        : sIv.workEndIdx < iv.workStartIdx
+                          ? areIntervalsCompatible(sIv, iv, rules)
+                          : false;
+                if (!compat) {
+                    ok = false;
+                    break;
+                }
+            }
+            // Check category maxCount if applicable
+            if (ok && iv.primaryCategory !== 'Uncategorized') {
+                const catRule = rules.breakDuration[iv.primaryCategory];
+                if (catRule.enabled && catRule.maxCount !== null) {
+                    const seedCatCount =
+                        zeroAnalysis.categoryCounts[iv.primaryCategory] +
+                        seed.filter(s => s.primaryCategory === iv.primaryCategory).length;
+                    if (seedCatCount + 1 > catRule.maxCount) {
+                        ok = false;
+                    }
+                }
+            }
+            if (ok) isCompatibleWithSeed[iv.id] = 1;
+        }
+
+        // Mark required working days already covered by `seed`
+        const coveredRequired = new Uint8Array(M);
+        const occupiedBySeed = new Uint8Array(M);
+        for (const sIv of seed) {
+            for (let w = sIv.workStartIdx; w <= sIv.workEndIdx; w++) {
+                occupiedBySeed[w] = 1;
+                if (isRequiredWorkDay[w] === 1) coveredRequired[w] = 1;
+            }
+        }
+
+        const NEG_INF = -1e15;
+        const U: Float64Array[] = Array.from({ length: M + 1 }, () => {
+            const arr = new Float64Array(remB + 1);
+            arr.fill(NEG_INF);
+            return arr;
+        });
+        const choiceIv: Int32Array[] = Array.from({ length: M + 1 }, () => {
+            const arr = new Int32Array(remB + 1);
+            arr.fill(-1);
+            return arr;
+        });
+
+        for (let p = 0; p <= remB; p++) {
+            const totalUsed = seedCost + (remB - p);
+            if (totalUsed >= minPTORequired) {
+                U[M][p] = 0;
+            }
+        }
+
+        for (let w = M - 1; w >= 0; w--) {
+            const mustCoverW = isRequiredWorkDay[w] === 1 && coveredRequired[w] === 0;
+            const startsHere = intervalsByStart[w];
+
+            for (let p = 0; p <= remB; p++) {
+                let bestVal = mustCoverW ? NEG_INF : U[w + 1][p];
+                let bestId = -1;
+
+                if (occupiedBySeed[w] === 0) {
+                    for (let i = 0; i < startsHere.length; i++) {
+                        const iv = startsHere[i];
+                        if (isCompatibleWithSeed[iv.id] === 0 || iv.ptoCost > p) continue;
+
+                        let nextW = Math.min(M, iv.workEndIdx + 1 + minWorkSpacing);
+                        if (
+                            rules.distribution.minCalendarDaysBetweenBreaks !== null &&
+                            rules.distribution.minCalendarDaysBetweenBreaks > 0
+                        ) {
+                            const minNextCal =
+                                iv.calEndIdx + 1 + rules.distribution.minCalendarDaysBetweenBreaks;
+                            while (nextW < M) {
+                                const candCalStart =
+                                    nextW === 0 ? 0 : workingDays[nextW - 1].index + 1;
+                                if (candCalStart >= minNextCal) break;
+                                nextW++;
+                            }
+                        }
+
+                        let skipsUncoveredReq = false;
+                        for (let k = iv.workEndIdx + 1; k < nextW && k < M; k++) {
+                            if (isRequiredWorkDay[k] === 1 && coveredRequired[k] === 0) {
+                                skipsUncoveredReq = true;
+                                break;
+                            }
+                        }
+                        if (skipsUncoveredReq) continue;
+
+                        const subVal = U[nextW][p - iv.ptoCost];
+                        if (subVal > NEG_INF / 2) {
+                            const candVal = weights[iv.id] + subVal;
+                            if (candVal > bestVal) {
+                                bestVal = candVal;
+                                bestId = iv.id;
+                            }
+                        }
+                    }
+                }
+
+                U[w][p] = bestVal;
+                choiceIv[w][p] = bestId;
+            }
+        }
+
+        for (let pInit = remB; pInit >= Math.max(0, minPTORequired - seedCost); pInit--) {
+            if (U[0][pInit] <= NEG_INF / 2) continue;
+            const dates: string[] = [];
+            for (const sIv of seed) {
+                dates.push(...sIv.ptoDates);
+            }
+            let w = 0;
+            let p = pInit;
+            while (w < M && p >= 0) {
+                const id = choiceIv[w][p];
+                if (id === -1) {
+                    w++;
+                } else {
+                    const iv = validIntervals[id];
+                    dates.push(...iv.ptoDates);
+                    p -= iv.ptoCost;
+                    let nextW = Math.min(M, iv.workEndIdx + 1 + minWorkSpacing);
+                    if (
+                        rules.distribution.minCalendarDaysBetweenBreaks !== null &&
+                        rules.distribution.minCalendarDaysBetweenBreaks > 0
+                    ) {
+                        const minNextCal =
+                            iv.calEndIdx + 1 + rules.distribution.minCalendarDaysBetweenBreaks;
+                        while (nextW < M) {
+                            const candCalStart =
+                                nextW === 0 ? 0 : workingDays[nextW - 1].index + 1;
+                            if (candCalStart >= minNextCal) break;
+                            nextW++;
+                        }
+                    }
+                    w = nextW;
+                }
+            }
+
+            if (isAllocationHardValid(calendarDays, dates, input, selectedICTDates)) {
+                const ev = evaluateObjective(
+                    calendarDays,
+                    dates,
+                    input,
+                    enableLexicographic,
+                    selectedICTDates
+                );
+                if (bestDates === null || compareEvaluations(ev, bestEval, enableLexicographic) > 0) {
+                    bestDates = dates.sort();
+                    bestEval = ev;
+                }
+            }
+        }
+    }
+
+    return bestDates;
 }

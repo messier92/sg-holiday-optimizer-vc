@@ -1,5 +1,10 @@
 import { buildCalendarDays, generateCandidateICTSchedules } from '../shared/calendar/index.ts';
-import { areIntervalsCompatible, checkUpfrontFeasibility, isAllocationHardValid } from '../shared/constraints/index.ts';
+import {
+    areIntervalsCompatible,
+    checkUpfrontFeasibility,
+    isAllocationHardValid,
+    solveCategoryConstrainedIntervals
+} from '../shared/constraints/index.ts';
 import { buildOptimizationResult } from '../shared/results/index.ts';
 import type { CPSATConfig, OptimizationResult, SolverOptions } from '../shared/types/index.ts';
 import { buildCPSATModel } from './constraints.ts';
@@ -269,6 +274,43 @@ export async function solveWithCPSAT(options: SolverOptions<CPSATConfig>): Promi
     }
 
     // Multi-worker portfolio search (Workers 1..numSearchWorkers)
+    const hasGlobalCountConstraints =
+        input.rules.distribution.minNumberOfBreaks > 0 ||
+        input.rules.distribution.maxNumberOfBreaks !== null ||
+        (['short', 'medium', 'long', 'extended'] as const).some(
+            c =>
+                input.rules.breakDuration[c].enabled &&
+                (input.rules.breakDuration[c].minCount > 0 ||
+                    input.rules.breakDuration[c].maxCount !== null)
+        );
+    if (hasGlobalCountConstraints) {
+        const categorySeeded = solveCategoryConstrainedIntervals(
+            model.calendarDays,
+            input,
+            candidateICTDates,
+            config.enableLexicographic
+        );
+        if (
+            categorySeeded &&
+            isAllocationHardValid(model.calendarDays, categorySeeded, input, candidateICTDates)
+        ) {
+            const ev = evaluateCPSATSolution(
+                model.calendarDays,
+                categorySeeded,
+                input,
+                config.enableLexicographic,
+                candidateICTDates
+            );
+            if (
+                bestPTO === null ||
+                compareEvaluations(ev, bestEval, config.enableLexicographic) > 0
+            ) {
+                bestPTO = categorySeeded;
+                bestEval = ev;
+            }
+        }
+    }
+
     let totalBranchesExplored = 1;
     let timedOut = false;
     let searchExhausted = false;

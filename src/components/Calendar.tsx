@@ -22,6 +22,7 @@ import {
     generateCandidateICTSchedules,
     partitionLeaveIntoOffInLieuAndPTO,
     resolveSaturdayHolidays,
+    solveCategoryConstrainedIntervals,
     type AlgorithmId,
     type SaturdayHolidayMode
 } from '@/core';
@@ -446,15 +447,36 @@ export function Calendar() {
         );
 
         const availableBudget = Math.max(0, duration - rules.allocation.reservePTODays);
-        const rawLegacyLeave = getMaximizePTO(
-            startDate,
-            availableBudget,
-            effectiveHolidaysForLegacy,
-            endDate,
-            excludedDates,
-            requiredDates,
-            creditedOilEarnDates
-        );
+        const hasActiveBreakPermutation = (
+            ['short', 'medium', 'long', 'extended'] as const
+        ).some(c => rules.breakDuration[c].enabled && rules.breakDuration[c].minCount > 0);
+
+        const categoryConstrainedLeave = hasActiveBreakPermutation
+            ? solveCategoryConstrainedIntervals(
+                  calDays,
+                  {
+                      startDate,
+                      endDate,
+                      ptoAllowance: duration,
+                      publicHolidays: PUBLIC_HOLIDAYS_2027,
+                      rules
+                  },
+                  defaultICTDates,
+                  true
+              )
+            : null;
+
+        const rawLegacyLeave =
+            categoryConstrainedLeave ??
+            getMaximizePTO(
+                startDate,
+                availableBudget,
+                effectiveHolidaysForLegacy,
+                endDate,
+                excludedDates,
+                requiredDates,
+                creditedOilEarnDates
+            );
         const { creditedOILDates, regularPTODates } = partitionLeaveIntoOffInLieuAndPTO(
             rawLegacyLeave,
             PUBLIC_HOLIDAYS_2027,

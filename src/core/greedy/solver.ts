@@ -3,7 +3,11 @@ import {
     computeUsableCreditedOIL,
     generateCandidateICTSchedules
 } from '../shared/calendar/index.ts';
-import { checkUpfrontFeasibility, isAllocationHardValid } from '../shared/constraints/index.ts';
+import {
+    checkUpfrontFeasibility,
+    isAllocationHardValid,
+    solveCategoryConstrainedIntervals
+} from '../shared/constraints/index.ts';
 import { compareEvaluations, evaluateObjective } from '../shared/objectives/index.ts';
 import { buildOptimizationResult } from '../shared/results/index.ts';
 import type { GreedyConfig, OptimizationResult, SolverOptions } from '../shared/types/index.ts';
@@ -183,7 +187,18 @@ export async function solveWithGreedy(options: SolverOptions<GreedyConfig>): Pro
             }
         }
 
-        const finalDates = Array.from(selectedSet).sort();
+        let finalDates = Array.from(selectedSet).sort();
+        if (!isAllocationHardValid(calendarDays, finalDates, input, candidateICTDates)) {
+            const categoryFallback = solveCategoryConstrainedIntervals(
+                calendarDays,
+                input,
+                candidateICTDates,
+                true
+            );
+            if (categoryFallback) {
+                finalDates = categoryFallback;
+            }
+        }
         if (isAllocationHardValid(calendarDays, finalDates, input, candidateICTDates)) {
             const ev = evaluateObjective(calendarDays, finalDates, input, true, candidateICTDates);
             if (globalBestPTO === null || compareEvaluations(ev, globalBestEval, true) > 0) {

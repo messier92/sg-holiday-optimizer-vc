@@ -1,3 +1,4 @@
+import { solveCategoryConstrainedIntervals } from '../shared/constraints/index.ts';
 import { evaluateChromosomeFitness } from './fitness.ts';
 import type { Chromosome, GARunContext, SeededRNG } from './types.ts';
 
@@ -373,11 +374,31 @@ export function initializePopulation(
     const population: Chromosome[] = [];
     const minWorkSpacing = Math.max(1, ctx.input.rules.distribution.minWorkingDaysBetweenBreaks);
     const maxConsec = ctx.input.rules.allocation.maxConsecutivePTOWorkingDays ?? 5;
+    const hasCategoryConstraints = (['short', 'medium', 'long', 'extended'] as const).some(
+        c =>
+            ctx.input.rules.breakDuration[c].enabled &&
+            (ctx.input.rules.breakDuration[c].minCount > 0 ||
+                ctx.input.rules.breakDuration[c].maxCount !== null)
+    );
+    const categorySeedDates = hasCategoryConstraints
+        ? solveCategoryConstrainedIntervals(
+              ctx.calendarDays,
+              ctx.input,
+              ctx.selectedICTDates,
+              true
+          )
+        : null;
+    const categorySeedSet = categorySeedDates ? new Set(categorySeedDates) : null;
 
     for (let p = 0; p < popSize; p++) {
         const genes = new Uint8Array(M);
         for (let i = 0; i < M; i++) {
-            if (ctx.requiredMask[i] === 1) genes[i] = 1;
+            if (
+                ctx.requiredMask[i] === 1 ||
+                (p === 0 && categorySeedSet && categorySeedSet.has(ctx.workingDays[i].date))
+            ) {
+                genes[i] = 1;
+            }
         }
 
         if (M > 0 && ctx.availablePTO > 0) {

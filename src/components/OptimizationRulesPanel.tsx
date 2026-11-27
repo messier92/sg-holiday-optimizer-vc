@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
     AlertTriangle,
     CalendarOff,
@@ -10,13 +10,18 @@ import {
     RotateCcw,
     Shield,
     Sliders,
+    Sparkles,
     Trash2
 } from 'lucide-react';
 import { useOptimization } from '@/context/OptimizationContext';
 import {
     PUBLIC_HOLIDAYS_2027,
+    buildCalendarDays,
     diffCalendarDays,
+    generateSuggestedBreakPermutations,
     isDateInProhibitedRange,
+    resolveSaturdayHolidays,
+    type BreakCategoryCounts,
     type BreakCategoryName,
     type PrimaryObjective,
     type SecondaryObjectiveKey
@@ -100,6 +105,62 @@ export function OptimizationRulesPanel() {
     const [ictWarning, setIctWarning] = useState<string | null>(null);
 
     const availablePTO = Math.max(0, duration - rules.allocation.reservePTODays);
+    const saturdayInfo = useMemo(
+        () => resolveSaturdayHolidays(PUBLIC_HOLIDAYS_2027, rules.saturdayHolidays),
+        [rules.saturdayHolidays]
+    );
+    const creditedOilCount = saturdayInfo.creditedOffInLieuHolidays.length;
+    const totalLeavePool = availablePTO + creditedOilCount;
+
+    const suggestedPermutations = useMemo(() => {
+        const calDays = buildCalendarDays(
+            startDate,
+            endDate,
+            PUBLIC_HOLIDAYS_2027,
+            rules.restrictions,
+            rules.ict,
+            rules.saturdayHolidays
+        );
+        return generateSuggestedBreakPermutations(calDays, totalLeavePool, rules);
+    }, [startDate, endDate, totalLeavePool, rules]);
+
+    const applyBreakPermutation = (counts: BreakCategoryCounts | null) => {
+        setRules(prev => ({
+            ...prev,
+            breakDuration: {
+                ...prev.breakDuration,
+                allowOverlappingCategoryCounts: false,
+                short: {
+                    ...prev.breakDuration.short,
+                    enabled: counts ? counts.short > 0 : false,
+                    minCount: counts ? counts.short : 0,
+                    maxCount: null
+                },
+                medium: {
+                    ...prev.breakDuration.medium,
+                    enabled: counts ? counts.medium > 0 : false,
+                    minCount: counts ? counts.medium : 0,
+                    maxCount: null
+                },
+                long: {
+                    ...prev.breakDuration.long,
+                    enabled: counts ? counts.long > 0 : false,
+                    minCount: counts ? counts.long : 0,
+                    maxCount: null
+                },
+                extended: {
+                    ...prev.breakDuration.extended,
+                    enabled: counts ? counts.extended > 0 : false,
+                    minCount: counts ? counts.extended : 0,
+                    maxCount: null
+                }
+            }
+        }));
+    };
+
+    const isFlexibleBreakMode = !(
+        ['short', 'medium', 'long', 'extended'] as const
+    ).some(k => rules.breakDuration[k].enabled && rules.breakDuration[k].minCount > 0);
     const requiredDateRanges = rules.restrictions.requiredDateRanges ?? [];
     const ictRules = rules.ict;
     const availableICTQuota = Math.max(0, ictRules.annualICTQuota - ictRules.reserveICTDays);
@@ -1121,171 +1182,167 @@ export function OptimizationRulesPanel() {
 
                         {/* Break Duration Rules */}
                         <div className="space-y-4">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                                <div>
-                                    <h4 className="font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider text-xs">
-                                        Break Duration Rules
-                                    </h4>
-                                    <p className="text-xs text-muted-foreground">
-                                        Durations use consecutive calendar days (including weekends & Singapore public holidays).
-                                    </p>
-                                </div>
-                                <label className="flex items-center gap-2 text-xs cursor-pointer">
-                                    <input
-                                        type="checkbox"
-                                        checked={rules.breakDuration.allowOverlappingCategoryCounts}
-                                        onChange={e =>
-                                            setRules(prev => ({
-                                                ...prev,
-                                                breakDuration: {
-                                                    ...prev.breakDuration,
-                                                    allowOverlappingCategoryCounts: e.target.checked
-                                                }
-                                            }))
-                                        }
-                                        className="rounded text-indigo-600"
-                                    />
-                                    <span>Allow overlapping category counts</span>
-                                </label>
+                            <div>
+                                <h4 className="font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider text-xs">
+                                    Break Duration Rules
+                                </h4>
+                                <p className="text-xs text-muted-foreground">
+                                    Customize the minimum consecutive calendar days (including weekends & Singapore public holidays) for each break definition below, then select a suggested break permutation for your PTO pool.
+                                </p>
                             </div>
 
-                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+                            {/* 1. Break Duration Definitions (Short / Medium / Long / Extended) */}
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                                 {BREAK_CATEGORIES.map(({ key, label }) => {
                                     const catRule = rules.breakDuration[key];
+                                    const isActive = catRule.enabled && catRule.minCount > 0;
                                     return (
                                         <div
                                             key={key}
-                                            className={`p-3 rounded-xl border transition-opacity ${catRule.enabled
-                                                ? 'bg-white/50 dark:bg-black/20 border-indigo-500/20'
-                                                : 'bg-neutral-100/40 dark:bg-white/5 border-white/5 opacity-60'
-                                                }`}
+                                            className={`p-3.5 rounded-xl border transition-all ${
+                                                isActive
+                                                    ? 'bg-indigo-500/10 dark:bg-indigo-500/15 border-indigo-500/40 shadow-sm'
+                                                    : 'bg-white/50 dark:bg-black/20 border-white/15'
+                                            }`}
                                         >
-                                            <label className="flex items-center justify-between font-semibold text-xs mb-2 cursor-pointer">
+                                            <div className="flex items-center justify-between font-bold text-xs mb-2">
                                                 <span>{label}</span>
+                                                {isActive && (
+                                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-600 text-white">
+                                                        {catRule.minCount} selected
+                                                    </span>
+                                                )}
+                                            </div>
+
+                                            <div className="space-y-1.5 text-xs">
+                                                <label className="text-muted-foreground block">
+                                                    Number of days (calendar days)
+                                                </label>
                                                 <input
-                                                    type="checkbox"
-                                                    checked={catRule.enabled}
-                                                    onChange={e => {
-                                                        const nextEnabled = e.target.checked;
+                                                    type="number"
+                                                    min={1}
+                                                    max={60}
+                                                    value={catRule.minDuration}
+                                                    onChange={e =>
                                                         setRules(prev => ({
                                                             ...prev,
                                                             breakDuration: {
                                                                 ...prev.breakDuration,
                                                                 [key]: {
                                                                     ...prev.breakDuration[key],
-                                                                    enabled: nextEnabled,
-                                                                    minCount: nextEnabled
-                                                                        ? Math.max(
-                                                                            1,
-                                                                            prev.breakDuration[key]
-                                                                                .minCount || 1
-                                                                        )
-                                                                        : 0
+                                                                    minDuration: Math.max(
+                                                                        1,
+                                                                        Number(e.target.value)
+                                                                    )
                                                                 }
                                                             }
-                                                        }));
-                                                    }}
-                                                    className="rounded text-indigo-600"
+                                                        }))
+                                                    }
+                                                    className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-black/40 border border-neutral-300 dark:border-white/20 font-semibold text-sm"
                                                 />
-                                            </label>
-
-                                            <div className="space-y-2 text-xs">
-                                                <div>
-                                                    <span className="text-muted-foreground block">
-                                                        Min duration (calendar days)
-                                                    </span>
-                                                    <input
-                                                        type="number"
-                                                        min={1}
-                                                        max={60}
-                                                        disabled={!catRule.enabled}
-                                                        value={catRule.minDuration}
-                                                        onChange={e =>
-                                                            setRules(prev => ({
-                                                                ...prev,
-                                                                breakDuration: {
-                                                                    ...prev.breakDuration,
-                                                                    [key]: {
-                                                                        ...prev.breakDuration[key],
-                                                                        minDuration: Math.max(
-                                                                            1,
-                                                                            Number(e.target.value)
-                                                                        )
-                                                                    }
-                                                                }
-                                                            }))
-                                                        }
-                                                        className="w-full mt-0.5 px-2 py-1 rounded bg-white dark:bg-black/40 border border-neutral-300 dark:border-white/20"
-                                                    />
-                                                </div>
-
-                                                <div className="grid grid-cols-2 gap-2">
-                                                    <div>
-                                                        <span className="text-muted-foreground block">
-                                                            Min breaks
-                                                        </span>
-                                                        <input
-                                                            type="number"
-                                                            min={0}
-                                                            max={30}
-                                                            disabled={!catRule.enabled}
-                                                            value={catRule.minCount}
-                                                            onChange={e =>
-                                                                setRules(prev => ({
-                                                                    ...prev,
-                                                                    breakDuration: {
-                                                                        ...prev.breakDuration,
-                                                                        [key]: {
-                                                                            ...prev.breakDuration[key],
-                                                                            minCount: Math.max(
-                                                                                0,
-                                                                                Number(e.target.value)
-                                                                            )
-                                                                        }
-                                                                    }
-                                                                }))
-                                                            }
-                                                            className="w-full mt-0.5 px-2 py-1 rounded bg-white dark:bg-black/40 border border-neutral-300 dark:border-white/20"
-                                                        />
-                                                    </div>
-                                                    <div>
-                                                        <span className="text-muted-foreground block">
-                                                            Max breaks
-                                                        </span>
-                                                        <input
-                                                            type="number"
-                                                            min={0}
-                                                            max={50}
-                                                            placeholder="∞"
-                                                            disabled={!catRule.enabled}
-                                                            value={catRule.maxCount ?? ''}
-                                                            onChange={e => {
-                                                                const v = e.target.value.trim();
-                                                                setRules(prev => ({
-                                                                    ...prev,
-                                                                    breakDuration: {
-                                                                        ...prev.breakDuration,
-                                                                        [key]: {
-                                                                            ...prev.breakDuration[key],
-                                                                            maxCount:
-                                                                                v === ''
-                                                                                    ? null
-                                                                                    : Math.max(
-                                                                                        0,
-                                                                                        Number(v)
-                                                                                    )
-                                                                        }
-                                                                    }
-                                                                }));
-                                                            }}
-                                                            className="w-full mt-0.5 px-2 py-1 rounded bg-white dark:bg-black/40 border border-neutral-300 dark:border-white/20"
-                                                        />
-                                                    </div>
-                                                </div>
                                             </div>
                                         </div>
                                     );
                                 })}
+                            </div>
+
+                            {/* 2. Suggested Break Permutations based on Total PTO + Credited Off-in-Lieu */}
+                            <div className="p-4 rounded-2xl bg-indigo-500/5 dark:bg-indigo-500/10 border border-indigo-500/25 space-y-3">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <div>
+                                        <h5 className="text-xs md:text-sm font-bold text-indigo-800 dark:text-indigo-200 flex items-center gap-1.5">
+                                            <Sparkles className="w-3.5 h-3.5 text-indigo-500" />
+                                            Suggested Break Permutations for {totalLeavePool} Leave Day{totalLeavePool === 1 ? '' : 's'} ({duration} PTO{creditedOilCount > 0 ? ` + ${creditedOilCount} Off-in-Lieu` : ''})
+                                        </h5>
+                                        <p className="text-[11px] text-muted-foreground mt-0.5">
+                                            Each break combines your PTO with weekends and public holidays. An exact match is not required — any remaining PTO is automatically used for extra rest days.
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                                    {/* Default flexible option */}
+                                    <button
+                                        type="button"
+                                        onClick={() => applyBreakPermutation(null)}
+                                        className={`p-3 rounded-xl border text-left transition-all flex items-start justify-between gap-2 ${
+                                            isFlexibleBreakMode
+                                                ? 'bg-indigo-600 text-white border-indigo-600 shadow-md shadow-indigo-500/20'
+                                                : 'bg-white/70 dark:bg-black/30 border-white/20 hover:border-indigo-500/40'
+                                        }`}
+                                    >
+                                        <div>
+                                            <div className="text-xs font-bold">
+                                                Flexible Optimization (No Fixed Break Mix)
+                                            </div>
+                                            <div
+                                                className={`text-[11px] mt-0.5 ${
+                                                    isFlexibleBreakMode
+                                                        ? 'text-indigo-100'
+                                                        : 'text-muted-foreground'
+                                                }`}
+                                            >
+                                                Let the algorithm freely distribute all {totalLeavePool} leave days around public holidays and weekends.
+                                            </div>
+                                        </div>
+                                        {isFlexibleBreakMode && (
+                                            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                                        )}
+                                    </button>
+
+                                    {suggestedPermutations.map(perm => {
+                                        const isSelected =
+                                            !isFlexibleBreakMode &&
+                                            (rules.breakDuration.extended.enabled
+                                                ? rules.breakDuration.extended.minCount
+                                                : 0) === perm.counts.extended &&
+                                            (rules.breakDuration.long.enabled
+                                                ? rules.breakDuration.long.minCount
+                                                : 0) === perm.counts.long &&
+                                            (rules.breakDuration.medium.enabled
+                                                ? rules.breakDuration.medium.minCount
+                                                : 0) === perm.counts.medium &&
+                                            (rules.breakDuration.short.enabled
+                                                ? rules.breakDuration.short.minCount
+                                                : 0) === perm.counts.short;
+
+                                        return (
+                                            <button
+                                                key={perm.id}
+                                                type="button"
+                                                onClick={() => applyBreakPermutation(perm.counts)}
+                                                className={`p-3 rounded-xl border text-left transition-all flex items-start justify-between gap-2 ${
+                                                    isSelected
+                                                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-md shadow-indigo-500/20'
+                                                        : 'bg-white/70 dark:bg-black/30 border-white/20 hover:border-indigo-500/40'
+                                                }`}
+                                            >
+                                                <div>
+                                                    <div className="text-xs font-bold">
+                                                        {perm.label}
+                                                    </div>
+                                                    <div
+                                                        className={`text-[11px] mt-0.5 ${
+                                                            isSelected
+                                                                ? 'text-indigo-100'
+                                                                : 'text-muted-foreground'
+                                                        }`}
+                                                    >
+                                                        {perm.minCalendarDaysInTargets}+ cal days (~
+                                                        {perm.estimatedPTOForTargets} PTO + ~
+                                                        {perm.estimatedWeekendAndHolidayDays} weekend/PH days)
+                                                        {perm.flexibleRemainingPTO > 0
+                                                            ? ` • ~${perm.flexibleRemainingPTO} PTO left for extra breaks`
+                                                            : ''}
+                                                    </div>
+                                                </div>
+                                                {isSelected && (
+                                                    <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                                                )}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
                             </div>
                         </div>
 

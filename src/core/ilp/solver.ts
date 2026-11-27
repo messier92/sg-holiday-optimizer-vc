@@ -1,5 +1,10 @@
 import { buildCalendarDays, generateCandidateICTSchedules } from '../shared/calendar/index.ts';
-import { areIntervalsCompatible, checkUpfrontFeasibility, isAllocationHardValid } from '../shared/constraints/index.ts';
+import {
+    areIntervalsCompatible,
+    checkUpfrontFeasibility,
+    isAllocationHardValid,
+    solveCategoryConstrainedIntervals
+} from '../shared/constraints/index.ts';
 import { buildOptimizationResult } from '../shared/results/index.ts';
 import type { ILPConfig, OptimizationResult, SolverOptions } from '../shared/types/index.ts';
 import { buildILPModel } from './constraints.ts';
@@ -300,6 +305,35 @@ export async function solveWithILP(options: SolverOptions<ILPConfig>): Promise<O
     let nodesExplored = 1;
     let timedOut = false;
     let stoppedByGap = false;
+
+    // Seed category-constrained incumbent solution when break category counts or global break count constraints are active
+    if (hasGlobalCountConstraints) {
+        const categorySeeded = solveCategoryConstrainedIntervals(
+            model.calendarDays,
+            input,
+            candidateICTDates,
+            config.enableLexicographic
+        );
+        if (
+            categorySeeded &&
+            isAllocationHardValid(model.calendarDays, categorySeeded, input, candidateICTDates)
+        ) {
+            const ev = evaluateILPCandidate(
+                model.calendarDays,
+                categorySeeded,
+                input,
+                config.enableLexicographic,
+                candidateICTDates
+            );
+            if (
+                bestPTO === null ||
+                compareEvaluations(ev, bestEval, config.enableLexicographic) > 0
+            ) {
+                bestPTO = categorySeeded;
+                bestEval = ev;
+            }
+        }
+    }
 
     // Run Branch-and-Bound whenever needed or when small/medium range or constraints require search
     if (bestPTO === null || hasGlobalCountConstraints || isNonAdditivePrimary || M <= 80) {
