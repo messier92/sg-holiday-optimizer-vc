@@ -50,12 +50,7 @@ const SECONDARY_OBJECTIVE_LABELS: Array<{ key: SecondaryObjectiveKey; label: str
     { key: 'prefer_evenly_distributed_breaks', label: 'Prefer evenly distributed breaks' },
     { key: 'minimize_consecutive_pto', label: 'Minimize consecutive PTO working days' },
     { key: 'minimize_unused_pto', label: 'Minimize unused PTO' },
-    { key: 'maximize_total_days_off', label: 'Maximize total calendar days off' },
-    { key: 'prefer_combining_ict_with_weekends', label: 'Prefer combining ICT with weekends' },
-    { key: 'prefer_combining_ict_with_holidays', label: 'Prefer combining ICT with public holidays' },
-    { key: 'prefer_connecting_ict_with_pto', label: 'Prefer connecting ICT periods with PTO' },
-    { key: 'avoid_concentrating_ict', label: 'Avoid concentrating all ICT allocation in one part of the year' },
-    { key: 'preserve_pto_for_non_ict', label: 'Preserve some PTO allowance for non-ICT holidays' }
+    { key: 'maximize_total_days_off', label: 'Maximize total calendar days off' }
 ];
 
 const BREAK_CATEGORIES: Array<{

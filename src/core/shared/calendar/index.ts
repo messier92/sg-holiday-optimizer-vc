@@ -547,7 +547,21 @@ export function analyzeBreaks(
 
         const endIdx = i - 1;
         const duration = endIdx - startIdx + 1;
-        const classification = classifyBreakDuration(duration, breakRules);
+        // ICT days must not be counted towards extended/vacation break category classification
+        const nonIctDuration = Math.max(0, duration - ictDates.length);
+        const rawClassification = classifyBreakDuration(nonIctDuration, breakRules);
+        const filteredMatched =
+            ictDates.length > 0
+                ? rawClassification.matchedCategories.filter(c => c !== 'extended')
+                : rawClassification.matchedCategories;
+        const classification = {
+            isQualifying: filteredMatched.length > 0,
+            primaryCategory:
+                filteredMatched.length > 0
+                    ? filteredMatched[filteredMatched.length - 1]
+                    : ('Uncategorized' as const),
+            matchedCategories: filteredMatched
+        };
 
         allOffBlocks.push({
             startDate: calendarDays[startIdx].date,
@@ -743,7 +757,26 @@ export function generateCandidateBreakIntervals(
 
             const calEndIdx = b === M - 1 ? N - 1 : workingDays[b + 1].index - 1;
             const calDuration = calEndIdx - calStartIdx + 1;
-            const classification = classifyBreakDuration(calDuration, rules.breakDuration);
+            let ictDaysInIv = 0;
+            if (ictSet.size > 0) {
+                for (let cIdx = calStartIdx; cIdx <= calEndIdx; cIdx++) {
+                    if (ictSet.has(calendarDays[cIdx].date)) ictDaysInIv++;
+                }
+            }
+            const nonIctCalDuration = Math.max(0, calDuration - ictDaysInIv);
+            const rawClassification = classifyBreakDuration(nonIctCalDuration, rules.breakDuration);
+            const filteredMatched =
+                ictDaysInIv > 0
+                    ? rawClassification.matchedCategories.filter(c => c !== 'extended')
+                    : rawClassification.matchedCategories;
+            const classification = {
+                isQualifying: filteredMatched.length > 0,
+                primaryCategory:
+                    filteredMatched.length > 0
+                        ? filteredMatched[filteredMatched.length - 1]
+                        : ('Uncategorized' as const),
+                matchedCategories: filteredMatched
+            };
 
             intervals.push({
                 id: idCounter++,

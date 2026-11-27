@@ -36,7 +36,20 @@ export function evaluateClosedBreakGain(
     }
 
     const { rules } = input;
-    const classification = classifyBreakDuration(curOffDays, rules.breakDuration);
+    const nonIctOffDays = Math.max(0, curOffDays - curBreakICT);
+    const rawClassification = classifyBreakDuration(nonIctOffDays, rules.breakDuration);
+    const filteredMatched =
+        curBreakICT > 0
+            ? rawClassification.matchedCategories.filter(c => c !== 'extended')
+            : rawClassification.matchedCategories;
+    const classification = {
+        isQualifying: filteredMatched.length > 0,
+        primaryCategory:
+            filteredMatched.length > 0
+                ? filteredMatched[filteredMatched.length - 1]
+                : ('Uncategorized' as const),
+        matchedCategories: filteredMatched
+    };
     const isActiveBreak = classification.isQualifying || curBreakPTO > 0 || curBreakICT > 0;
 
     let shortAdd = 0;

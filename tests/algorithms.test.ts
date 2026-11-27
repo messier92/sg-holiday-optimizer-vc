@@ -809,6 +809,8 @@ test('22. ICT Suite (Scenarios 6-10 & 17-18): Weekend/PH inclusion, PTO+ICT conn
         // Mar 6-7 (Sat-Sun) + Mar 8-12 (5d ICT containing Hari Raya Puasa) + Mar 13-14 (Sat-Sun) = 9-day continuous break!
         assert.ok(results[id].longestContinuousBreak >= 17);
         assert.ok(results[id].breaks.length >= 2);
+        // ICT break must not be counted as an extended break
+        assert.equal(results[id].categoryCounts.extended, 0, `${id}: ICT break must not be counted as an extended break`);
     }
 
     // ICT-8 & ICT-9 & ICT-18: ICT connected directly to PTO and public holidays into a single continuous break
