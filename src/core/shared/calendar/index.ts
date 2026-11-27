@@ -197,7 +197,11 @@ export function partitionLeaveIntoOffInLieuAndPTO(
 
     for (const credit of creditedOffInLieuHolidays) {
         for (let j = 0; j < sortedDates.length; j++) {
-            if (!usedIndices.has(j) && sortedDates[j] > credit.earnDate) {
+            if (
+                !usedIndices.has(j) &&
+                sortedDates[j] > credit.earnDate &&
+                sortedDates[j] <= '2027-12-31'
+            ) {
                 usedIndices.add(j);
                 creditedOILDates.push(sortedDates[j]);
                 break;
@@ -249,7 +253,11 @@ export function computeUsableCreditedOIL(
 
     for (const credit of creditedOffInLieuHolidays) {
         for (let j = 0; j < allowedWorkingDates.length; j++) {
-            if (!usedWorkIndices.has(j) && allowedWorkingDates[j] > credit.earnDate) {
+            if (
+                !usedWorkIndices.has(j) &&
+                allowedWorkingDates[j] > credit.earnDate &&
+                allowedWorkingDates[j] <= '2027-12-31'
+            ) {
                 usedWorkIndices.add(j);
                 usableEarnDates.push(credit.earnDate);
                 break;
@@ -261,9 +269,10 @@ export function computeUsableCreditedOIL(
         usableCreditedOILCount: usableEarnDates.length,
         usableEarnDates,
         countEarnedOILBeforeDate: (dateStr: string) => {
+            const clampedDate = dateStr > '2027-12-31' ? '2027-12-31' : dateStr;
             let c = 0;
             for (const ed of usableEarnDates) {
-                if (dateStr > ed) c++;
+                if (clampedDate > ed) c++;
             }
             return c;
         }

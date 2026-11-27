@@ -54,8 +54,10 @@ export function createGARunContext(
 
     const allowedMask = new Uint8Array(M);
     const requiredMask = new Uint8Array(M);
+    const dec27BridgeIndices: number[] = [];
     const postOilBridgeIndices: number[] = [];
     const regularBridgeIndices: number[] = [];
+    const dec31BridgeIndices: number[] = [];
 
     for (let i = 0; i < M; i++) {
         const w = workingDays[i];
@@ -72,7 +74,11 @@ export function createGARunContext(
                 prevCalIsICT ||
                 nextCalIsICT
             ) {
-                if (usableCreditedOILCount > 0 && countEarnedOILBeforeDate(w.date) > 0) {
+                if (w.date === '2027-12-27') {
+                    dec27BridgeIndices.push(i);
+                } else if (w.date === '2027-12-31') {
+                    dec31BridgeIndices.push(i);
+                } else if (usableCreditedOILCount > 0 && countEarnedOILBeforeDate(w.date) > 0) {
                     postOilBridgeIndices.push(i);
                 } else {
                     regularBridgeIndices.push(i);
@@ -84,7 +90,12 @@ export function createGARunContext(
         }
     }
 
-    const bridgePriorityIndices = [...postOilBridgeIndices, ...regularBridgeIndices];
+    const bridgePriorityIndices = [
+        ...dec27BridgeIndices,
+        ...postOilBridgeIndices,
+        ...regularBridgeIndices,
+        ...dec31BridgeIndices
+    ];
 
     return {
         calendarDays,

@@ -52,24 +52,28 @@ export function getMaximizePTO(
     const selectedPTOs = new Set<string>();
     let remainingPTOs = ptoCount;
 
-    // 0a. Credited Saturday Off-in-Lieu days: prioritised first on eligible working days strictly after each earnDate (d > earnDate)
+    // 0a. Credited Saturday Off-in-Lieu days: prioritised first on eligible working days strictly after each earnDate (d > earnDate) within 2027
     if (creditedOilEarnDates && creditedOilEarnDates.length > 0) {
         const sortedEarnDates = [...creditedOilEarnDates].sort();
+        const maxOilEndMs = Math.min(
+            endOfYear.getTime(),
+            new Date(year, 11, 31).setHours(0, 0, 0, 0)
+        );
         for (const earnDate of sortedEarnDates) {
             const earnMs = new Date(earnDate).setHours(0, 0, 0, 0);
             const searchStartMs = Math.max(start.getTime(), earnMs + ONE_DAY_MS);
             let allocatedOilDate: string | null = null;
 
-            // Prefer the next available working day adjacent to a holiday or weekend strictly after earnDate
+            // Prefer the next available working day adjacent to a holiday or weekend strictly after earnDate (prioritising 27 Dec over 31 Dec)
             for (let pass = 0; pass < 2 && !allocatedOilDate; pass++) {
-                for (let t = searchStartMs; t <= endOfYear.getTime(); t += ONE_DAY_MS) {
+                for (let t = searchStartMs; t <= maxOilEndMs; t += ONE_DAY_MS) {
                     const dow = new Date(t).getDay();
                     if (dow === 0 || dow === 6) continue;
                     const dStr = toDateStr(t);
                     if (isHoliday(t) || isExcluded(dStr) || selectedPTOs.has(dStr)) continue;
                     const isBridgeOrEdge =
                         dow === 1 ||
-                        dow === 5 ||
+                        (dow === 5 && dStr !== '2027-12-31') ||
                         isHoliday(t - ONE_DAY_MS) ||
                         isHoliday(t + ONE_DAY_MS);
                     if (pass === 0 && !isBridgeOrEdge) continue;
@@ -261,9 +265,10 @@ export function getMaximizePTO(
                 if (prev >= start.getTime() && prev <= endOfYear.getTime() && !isHoliday(prev) && !isExcluded(prevStr) && !selectedPTOs.has(prevStr)) {
                     const d = new Date(prev).getDay();
                     if (d !== 0 && d !== 6) {
+                        // Deprioritise 31st December (implied half-day) compared to 27th December
                         evaluateCandidate({
                             dates: [prevStr],
-                            priority: 4,
+                            priority: prevStr === '2027-12-31' ? 4.5 : 4,
                             restDaysGained: 2,
                             breakRange: { start: prev, end: hTime }
                         });

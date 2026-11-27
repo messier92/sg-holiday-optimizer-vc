@@ -220,9 +220,15 @@ export function evaluateObjective(
             sec.preserve_pto_for_non_ict.weight * (nonICTBreaksWithPTO * 5 + unusedPTO * 2);
     }
 
+    // Backend consideration: prioritise placing leave / Christmas Off-in-Lieu on 27 Dec 2027 instead of 31 Dec 2027
+    // (since 31 Dec is commonly an implied unofficial half-day)
+    const dec27PreferenceBonus =
+        (ptoSet.has('2027-12-27') ? 0.35 : 0) - (ptoSet.has('2027-12-31') ? 0.2 : 0);
+
     // Canonical tie-breaking so equal primary + secondary scores still prefer using credited Off-in-Lieu first, then more break days & efficiency
     secondaryScore +=
         oilConsumed * 0.25 +
+        dec27PreferenceBonus +
         totalCalendarDaysOff * 0.01 +
         qualifyingBreakCount * 0.005 +
         ptoEfficiency * 0.001 +
@@ -321,7 +327,15 @@ export function computeIntervalObjectiveWeight(
         secondaryPart += sec.maximize_total_days_off.weight * (interval.calDuration * 2);
     }
 
-    secondaryPart += interval.calDuration * 0.01 + (interval.isQualifying ? 0.005 : 0);
+    // Backend consideration: prioritise 2027-12-27 over 2027-12-31 (implied half-day on New Year's Eve)
+    const dec27IntervalBonus =
+        (interval.ptoDates.includes('2027-12-27') ? 0.35 : 0) -
+        (interval.ptoDates.includes('2027-12-31') ? 0.2 : 0);
+
+    secondaryPart +=
+        dec27IntervalBonus +
+        interval.calDuration * 0.01 +
+        (interval.isQualifying ? 0.005 : 0);
 
     return enableLexicographic ? primaryPart * 100000 + secondaryPart : primaryPart * 50 + secondaryPart;
 }

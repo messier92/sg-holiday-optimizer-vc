@@ -274,7 +274,10 @@ export function rankGreedyCandidates(
                 if (b.deltaCalendarDaysOff !== a.deltaCalendarDaysOff) {
                     return b.deltaCalendarDaysOff - a.deltaCalendarDaysOff;
                 }
-                return a.ptoAdded - b.ptoAdded;
+                if (a.ptoAdded !== b.ptoAdded) {
+                    return a.ptoAdded - b.ptoAdded;
+                }
+                return b.deltaObjectiveScore - a.deltaObjectiveScore;
             }
             case 'max_qualifying_breaks': {
                 if (b.deltaQualifyingBreaks !== a.deltaQualifyingBreaks) {
@@ -283,7 +286,10 @@ export function rankGreedyCandidates(
                 if (b.marginalEfficiency !== a.marginalEfficiency) {
                     return b.marginalEfficiency - a.marginalEfficiency;
                 }
-                return b.deltaCalendarDaysOff - a.deltaCalendarDaysOff;
+                if (b.deltaCalendarDaysOff !== a.deltaCalendarDaysOff) {
+                    return b.deltaCalendarDaysOff - a.deltaCalendarDaysOff;
+                }
+                return b.deltaObjectiveScore - a.deltaObjectiveScore;
             }
             case 'best_marginal_efficiency':
             default: {

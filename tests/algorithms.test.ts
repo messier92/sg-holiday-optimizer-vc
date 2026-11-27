@@ -1101,4 +1101,29 @@ test('24. Saturday Public Holidays Off-in-Lieu: Next working day replacement (Mo
             `${id}: expected a 9-day continuous break bridging Dec 25 2027 through Jan 2 2028, got ${resNewYear2028[id].longestContinuousBreak}`
         );
     }
+
+    // 6. Verify Christmas Off-in-Lieu ('credit_oil' on 2027-12-25) can only be used within 2027
+    // and is prioritised on 2027-12-27 instead of 2027-12-31 (implied unofficial half-day on 31 Dec)
+    const rulesXmasOil = createDefaultRules();
+    rulesXmasOil.saturdayHolidays = {
+        '2027-12-25': 'credit_oil'
+    };
+    const inputXmasOil: SharedOptimizationInput = {
+        startDate: '2027-12-25',
+        endDate: '2028-01-02',
+        ptoAllowance: 0, // 0 regular PTO + 1 credited Christmas OIL
+        publicHolidays: PUBLIC_HOLIDAYS_2027,
+        rules: rulesXmasOil
+    };
+    const resXmasOil = await runAllFive(inputXmasOil);
+    for (const id of ALL_ALGOS) {
+        assertCommonInvariants(resXmasOil[id], inputXmasOil);
+        assert.equal(resXmasOil[id].totalPTOConsumed, 0);
+        assert.deepEqual(
+            resXmasOil[id].creditedOffInLieuDates,
+            ['2027-12-27'],
+            `${id}: expected Christmas Off-in-Lieu to be placed on 2027-12-27 instead of 2027-12-31`
+        );
+        assert.deepEqual(resXmasOil[id].selectedOffInLieuDates, ['2027-12-27']);
+    }
 });

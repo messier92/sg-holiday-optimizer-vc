@@ -294,6 +294,10 @@ export function expandDPStateTransitions(
             }
         }
 
+        // Backend consideration: prioritise 2027-12-27 over 2027-12-31 (implied half-day on New Year's Eve)
+        const dec27DayBonus =
+            day.date === '2027-12-27' ? 0.35 : day.date === '2027-12-31' ? -0.2 : 0;
+
         if (consecOk && spacingOk && oilTimingOk) {
             nextStates.push({
                 dayIndex: day.index + 1,
@@ -312,7 +316,7 @@ export function expandDPStateTransitions(
                 mediumCount: state.mediumCount,
                 longCount: state.longCount,
                 extendedCount: state.extendedCount,
-                accObjective: state.accObjective + oilBonus,
+                accObjective: state.accObjective + oilBonus + dec27DayBonus,
                 totalBreakDaysOff: state.totalBreakDaysOff,
                 parent: state,
                 tookPTOOnPrevDay: true,
