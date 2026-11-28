@@ -342,11 +342,6 @@ export function AlgorithmPage({ algorithmId }: { algorithmId: AlgorithmId }) {
                     ptoDates={displayedPTO}
                     offInLieuDates={displayedOffInLieu}
                     ictDates={displayedICT}
-                    availableICTQuota={
-                        rules.ict?.enabled
-                            ? Math.max(0, rules.ict.annualICTQuota - rules.ict.reserveICTDays)
-                            : undefined
-                    }
                     continuousBreakDates={continuousBreakDates}
                 />
             </div>

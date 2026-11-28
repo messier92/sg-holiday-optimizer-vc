@@ -158,7 +158,6 @@ export function OptimizationRulesPanel() {
     ).some(k => rules.breakDuration[k].enabled && rules.breakDuration[k].minCount > 0);
     const requiredDateRanges = rules.restrictions.requiredDateRanges ?? [];
     const ictRules = rules.ict;
-    const availableICTQuota = Math.max(0, ictRules.annualICTQuota - ictRules.reserveICTDays);
     const fixedICTDaysConsumed = ictRules.fixedICTPeriods.reduce(
         (sum, p) => sum + (p.startDate <= p.endDate ? diffCalendarDays(p.startDate, p.endDate) + 1 : 0),
         0
@@ -203,16 +202,21 @@ export function OptimizationRulesPanel() {
             return;
         }
         const periodDays = diffCalendarDays(newICTStart, newICTEnd) + 1;
-        if (fixedICTDaysConsumed + periodDays > availableICTQuota) {
-            setIctWarning(
-                `Adding this ${periodDays}-day ICT period (${fixedICTDaysConsumed + periodDays}d total) exceeds available ICT quota (${availableICTQuota}d).`
-            );
-            return;
-        }
+        const nextTotalICTDays = fixedICTDaysConsumed + periodDays;
         setRules(prev => ({
             ...prev,
             ict: {
                 ...prev.ict,
+                annualICTQuota: Math.max(40, nextTotalICTDays),
+                reserveICTDays: 0,
+                minICTDaysToAllocate: 0,
+                allowUnusedICTQuota: true,
+                allowMultipleICTPeriods: true,
+                minPeriodDuration: 1,
+                maxPeriodDuration: null,
+                minNumberOfICTPeriods: 0,
+                maxNumberOfICTPeriods: null,
+                minCalendarDaysBetweenICTPeriods: 1,
                 fixedICTPeriods: [
                     ...prev.ict.fixedICTPeriods,
                     {
@@ -235,22 +239,32 @@ export function OptimizationRulesPanel() {
             setIctWarning('Edited ICT period Start Date must be on or before End Date.');
             return;
         }
-        setRules(prev => ({
-            ...prev,
-            ict: {
-                ...prev.ict,
-                fixedICTPeriods: prev.ict.fixedICTPeriods.map(p =>
-                    p.id === id
-                        ? {
-                              ...p,
-                              startDate: editICTStart,
-                              endDate: editICTEnd,
-                              label: editICTLabel.trim() || undefined
-                          }
-                        : p
-                )
-            }
-        }));
+        setRules(prev => {
+            const updatedPeriods = prev.ict.fixedICTPeriods.map(p =>
+                p.id === id
+                    ? {
+                          ...p,
+                          startDate: editICTStart,
+                          endDate: editICTEnd,
+                          label: editICTLabel.trim() || undefined
+                      }
+                    : p
+            );
+            const totalDays = updatedPeriods.reduce(
+                (sum, p) =>
+                    sum +
+                    (p.startDate <= p.endDate ? diffCalendarDays(p.startDate, p.endDate) + 1 : 0),
+                0
+            );
+            return {
+                ...prev,
+                ict: {
+                    ...prev.ict,
+                    annualICTQuota: Math.max(40, totalDays),
+                    fixedICTPeriods: updatedPeriods
+                }
+            };
+        });
         setEditingICTId(null);
     };
 
@@ -656,300 +670,20 @@ export function OptimizationRulesPanel() {
                 </div>
 
                 {ictRules.enabled && (
-                    <div className="pt-3 border-t border-cyan-500/20 space-y-6 text-xs">
-                        {/* A. ICT Quota & Enablement Controls */}
-                        <div className="space-y-3">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                                <h4 className="font-bold text-cyan-700 dark:text-cyan-300 uppercase tracking-wider">
-                                    A. ICT Quota & Policy
-                                </h4>
-                                <span className="px-2.5 py-1 rounded-lg bg-cyan-500/15 text-cyan-800 dark:text-cyan-200 font-semibold border border-cyan-500/30">
-                                    Available ICT Quota: {availableICTQuota} calendar days ({ictRules.annualICTQuota} quota − {ictRules.reserveICTDays} reserved)
-                                </span>
-                            </div>
-
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                                <div className="p-3 rounded-xl bg-white/60 dark:bg-black/25 border border-white/15">
-                                    <label className="block font-semibold mb-1">
-                                        Annual ICT quota (calendar days)
-                                    </label>
-                                    <input
-                                        type="number"
-                                        min={0}
-                                        max={180}
-                                        value={ictRules.annualICTQuota}
-                                        onChange={e =>
-                                            setRules(prev => ({
-                                                ...prev,
-                                                ict: {
-                                                    ...prev.ict,
-                                                    annualICTQuota: Math.max(0, Number(e.target.value))
-                                                }
-                                            }))
-                                        }
-                                        className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-black/40 border border-neutral-300 dark:border-white/20 text-sm"
-                                    />
-                                </div>
-
-                                <div className="p-3 rounded-xl bg-white/60 dark:bg-black/25 border border-white/15">
-                                    <label className="block font-semibold mb-1">
-                                        Minimum ICT days to allocate
-                                    </label>
-                                    <input
-                                        type="number"
-                                        min={0}
-                                        max={availableICTQuota}
-                                        value={ictRules.minICTDaysToAllocate}
-                                        onChange={e =>
-                                            setRules(prev => ({
-                                                ...prev,
-                                                ict: {
-                                                    ...prev.ict,
-                                                    minICTDaysToAllocate: Math.max(
-                                                        0,
-                                                        Number(e.target.value)
-                                                    )
-                                                }
-                                            }))
-                                        }
-                                        className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-black/40 border border-neutral-300 dark:border-white/20 text-sm"
-                                    />
-                                </div>
-
-                                <div className="p-3 rounded-xl bg-white/60 dark:bg-black/25 border border-white/15">
-                                    <label className="block font-semibold mb-1">
-                                        Reserve ICT days
-                                    </label>
-                                    <input
-                                        type="number"
-                                        min={0}
-                                        max={ictRules.annualICTQuota}
-                                        value={ictRules.reserveICTDays}
-                                        onChange={e =>
-                                            setRules(prev => ({
-                                                ...prev,
-                                                ict: {
-                                                    ...prev.ict,
-                                                    reserveICTDays: Math.max(0, Number(e.target.value))
-                                                }
-                                            }))
-                                        }
-                                        className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-black/40 border border-neutral-300 dark:border-white/20 text-sm"
-                                    />
-                                </div>
-                            </div>
-
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                <label className="flex items-center gap-2 p-3 rounded-xl bg-white/60 dark:bg-black/25 border border-white/15 cursor-pointer">
-                                    <input
-                                        type="checkbox"
-                                        checked={ictRules.allowUnusedICTQuota}
-                                        onChange={e =>
-                                            setRules(prev => ({
-                                                ...prev,
-                                                ict: {
-                                                    ...prev.ict,
-                                                    allowUnusedICTQuota: e.target.checked
-                                                }
-                                            }))
-                                        }
-                                        className="rounded text-cyan-600"
-                                    />
-                                    <span className="font-medium">Allow unused ICT quota</span>
-                                </label>
-
-                                <label className="flex items-center gap-2 p-3 rounded-xl bg-white/60 dark:bg-black/25 border border-white/15 cursor-pointer">
-                                    <input
-                                        type="checkbox"
-                                        checked={ictRules.allowMultipleICTPeriods}
-                                        onChange={e =>
-                                            setRules(prev => ({
-                                                ...prev,
-                                                ict: {
-                                                    ...prev.ict,
-                                                    allowMultipleICTPeriods: e.target.checked
-                                                }
-                                            }))
-                                        }
-                                        className="rounded text-cyan-600"
-                                    />
-                                    <span className="font-medium">Allow multiple ICT periods</span>
-                                </label>
-                            </div>
-                        </div>
-
-                        {/* B. ICT Period Configuration */}
-                        <div className="space-y-3">
-                            <h4 className="font-bold text-cyan-700 dark:text-cyan-300 uppercase tracking-wider">
-                                B. ICT Period Configuration & Spacing
-                            </h4>
-
-                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-                                <div className="p-3 rounded-xl bg-white/60 dark:bg-black/25 border border-white/15">
-                                    <label className="block font-semibold mb-1">
-                                        Min period duration (days)
-                                    </label>
-                                    <input
-                                        type="number"
-                                        min={1}
-                                        max={60}
-                                        value={ictRules.minPeriodDuration}
-                                        onChange={e =>
-                                            setRules(prev => ({
-                                                ...prev,
-                                                ict: {
-                                                    ...prev.ict,
-                                                    minPeriodDuration: Math.max(
-                                                        1,
-                                                        Number(e.target.value)
-                                                    )
-                                                }
-                                            }))
-                                        }
-                                        className="w-full px-2 py-1 rounded bg-white dark:bg-black/40 border border-neutral-300 dark:border-white/20"
-                                    />
-                                </div>
-
-                                <div className="p-3 rounded-xl bg-white/60 dark:bg-black/25 border border-white/15">
-                                    <label className="block font-semibold mb-1">
-                                        Max period duration (days)
-                                    </label>
-                                    <input
-                                        type="number"
-                                        min={1}
-                                        max={90}
-                                        placeholder="Unlimited"
-                                        value={ictRules.maxPeriodDuration ?? ''}
-                                        onChange={e => {
-                                            const v = e.target.value.trim();
-                                            setRules(prev => ({
-                                                ...prev,
-                                                ict: {
-                                                    ...prev.ict,
-                                                    maxPeriodDuration:
-                                                        v === '' ? null : Math.max(1, Number(v))
-                                                }
-                                            }));
-                                        }}
-                                        className="w-full px-2 py-1 rounded bg-white dark:bg-black/40 border border-neutral-300 dark:border-white/20"
-                                    />
-                                </div>
-
-                                <div className="p-3 rounded-xl bg-white/60 dark:bg-black/25 border border-white/15">
-                                    <label className="block font-semibold mb-1">
-                                        Min separate ICT periods
-                                    </label>
-                                    <input
-                                        type="number"
-                                        min={0}
-                                        max={20}
-                                        value={ictRules.minNumberOfICTPeriods}
-                                        onChange={e =>
-                                            setRules(prev => ({
-                                                ...prev,
-                                                ict: {
-                                                    ...prev.ict,
-                                                    minNumberOfICTPeriods: Math.max(
-                                                        0,
-                                                        Number(e.target.value)
-                                                    )
-                                                }
-                                            }))
-                                        }
-                                        className="w-full px-2 py-1 rounded bg-white dark:bg-black/40 border border-neutral-300 dark:border-white/20"
-                                    />
-                                </div>
-
-                                <div className="p-3 rounded-xl bg-white/60 dark:bg-black/25 border border-white/15">
-                                    <label className="block font-semibold mb-1">
-                                        Max separate ICT periods
-                                    </label>
-                                    <input
-                                        type="number"
-                                        min={1}
-                                        max={20}
-                                        placeholder="Unlimited"
-                                        disabled={!ictRules.allowMultipleICTPeriods}
-                                        value={
-                                            !ictRules.allowMultipleICTPeriods
-                                                ? 1
-                                                : ictRules.maxNumberOfICTPeriods ?? ''
-                                        }
-                                        onChange={e => {
-                                            const v = e.target.value.trim();
-                                            setRules(prev => ({
-                                                ...prev,
-                                                ict: {
-                                                    ...prev.ict,
-                                                    maxNumberOfICTPeriods:
-                                                        v === '' ? null : Math.max(1, Number(v))
-                                                }
-                                            }));
-                                        }}
-                                        className="w-full px-2 py-1 rounded bg-white dark:bg-black/40 border border-neutral-300 dark:border-white/20"
-                                    />
-                                </div>
-
-                                <div className="p-3 rounded-xl bg-white/60 dark:bg-black/25 border border-white/15">
-                                    <label className="block font-semibold mb-1">
-                                        Min calendar days between ICTs
-                                    </label>
-                                    <input
-                                        type="number"
-                                        min={1}
-                                        max={180}
-                                        value={ictRules.minCalendarDaysBetweenICTPeriods}
-                                        onChange={e =>
-                                            setRules(prev => ({
-                                                ...prev,
-                                                ict: {
-                                                    ...prev.ict,
-                                                    minCalendarDaysBetweenICTPeriods: Math.max(
-                                                        1,
-                                                        Number(e.target.value)
-                                                    )
-                                                }
-                                            }))
-                                        }
-                                        className="w-full px-2 py-1 rounded bg-white dark:bg-black/40 border border-neutral-300 dark:border-white/20"
-                                    />
-                                </div>
-                            </div>
-
-                            <label className="flex items-center gap-2 p-3 rounded-xl bg-white/60 dark:bg-black/25 border border-white/15 cursor-pointer">
-                                <input
-                                    type="checkbox"
-                                    checked={ictRules.distributeICTThroughoutYear}
-                                    onChange={e =>
-                                        setRules(prev => ({
-                                            ...prev,
-                                            ict: {
-                                                ...prev.ict,
-                                                distributeICTThroughoutYear: e.target.checked
-                                            }
-                                        }))
-                                    }
-                                    className="rounded text-cyan-600"
-                                />
-                                <span className="font-medium">
-                                    Allow ICT periods to be distributed throughout the year
-                                </span>
-                            </label>
-                        </div>
-
+                    <div className="pt-3 border-t border-cyan-500/20 space-y-4 text-xs">
                         {/* Manually Specified Fixed ICT Date Ranges */}
                         <div className="p-4 rounded-xl bg-white/75 dark:bg-black/30 border border-cyan-500/30 space-y-3">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                                 <div>
                                     <h5 className="font-bold text-cyan-800 dark:text-cyan-200">
-                                        Manually Specified ICT Periods (Optional Fixed Absences)
+                                        Manually Specified ICT Periods
                                     </h5>
                                     <p className="text-[11px] text-muted-foreground">
-                                        Specify fixed ICT recall periods, or leave empty to let the optimizer automatically allocate suitable ICT periods.
+                                        Add as many ICT recall date ranges as needed. Weekends and public holidays within each range count towards ICT calendar days without consuming PTO.
                                     </p>
                                 </div>
                                 <span className="text-xs font-semibold text-cyan-700 dark:text-cyan-300">
-                                    Fixed ICT: {fixedICTDaysConsumed} / {availableICTQuota} calendar days ({ictRules.fixedICTPeriods.length} period(s))
+                                    Total ICT: {fixedICTDaysConsumed} calendar days ({ictRules.fixedICTPeriods.length} period(s))
                                 </span>
                             </div>
 

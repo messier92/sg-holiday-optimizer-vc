@@ -530,10 +530,6 @@ export function Calendar() {
         ? activeAlgoResult.selectedICTDates
         : legacyICTDates;
 
-    const availableICTQuota = rules.ict?.enabled
-        ? Math.max(0, rules.ict.annualICTQuota - rules.ict.reserveICTDays)
-        : undefined;
-
     const continuousBreakDates = useMemo(() => {
         if (activeAlgoResult) {
             return new Set(activeAlgoResult.continuousBreakDates);
@@ -628,7 +624,6 @@ export function Calendar() {
                     offInLieuDates={displayedOffInLieuDates}
                     offInLieuLabels={offInLieuLabels}
                     ictDates={displayedICTDates}
-                    availableICTQuota={availableICTQuota}
                     continuousBreakDates={continuousBreakDates}
                 />
 

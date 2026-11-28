@@ -481,11 +481,6 @@ export function ComparisonPage() {
                             ptoDates={activeCalResult?.selectedPTODates ?? []}
                             offInLieuDates={activeCalResult?.selectedOffInLieuDates ?? []}
                             ictDates={activeCalResult?.selectedICTDates ?? []}
-                            availableICTQuota={
-                                rules.ict?.enabled
-                                    ? Math.max(0, rules.ict.annualICTQuota - rules.ict.reserveICTDays)
-                                    : undefined
-                            }
                             continuousBreakDates={
                                 new Set(activeCalResult?.continuousBreakDates ?? [])
                             }
