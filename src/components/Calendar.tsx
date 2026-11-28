@@ -477,7 +477,8 @@ export function Calendar() {
                 endDate,
                 excludedDates,
                 requiredDates,
-                creditedOilEarnDates
+                creditedOilEarnDates,
+                rules.breakDuration.minContinuousBreakDuration ?? 4
             );
         const { creditedOILDates, regularPTODates } = partitionLeaveIntoOffInLieuAndPTO(
             rawLegacyLeave,

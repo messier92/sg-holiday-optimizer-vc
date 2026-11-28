@@ -1158,4 +1158,27 @@ test('24. Saturday Public Holidays Off-in-Lieu: Next working day replacement (Mo
         assert.ok(resPerm[id].categoryCounts.extended >= 1, `${id}: expected at least 1 Extended break (>=14d)`);
         assert.ok(resPerm[id].categoryCounts.short >= 1, `${id}: expected at least 1 Short break (>=4d)`);
     }
+
+    // 8. Verify minContinuousBreakDuration filters out 3-day blocks (weekends + 1 PH) and recalculates for higher thresholds (e.g. 6+ days)
+    const rulesMinCont = createDefaultRules();
+    rulesMinCont.breakDuration.minContinuousBreakDuration = 6;
+    const inputMinCont: SharedOptimizationInput = {
+        startDate: '2027-03-01',
+        endDate: '2027-03-31',
+        ptoAllowance: 4,
+        publicHolidays: PUBLIC_HOLIDAYS_2027,
+        rules: rulesMinCont
+    };
+    const resMinCont = await runAllFive(inputMinCont);
+    for (const id of ALL_ALGOS) {
+        assertCommonInvariants(resMinCont[id], inputMinCont);
+        assert.equal(resMinCont[id].totalPTOConsumed, 4);
+        // Every listed continuous break must be >= 6 calendar days (3-day Good Friday weekend is excluded when not extended to >= 6 days)
+        for (const b of resMinCont[id].breaks) {
+            assert.ok(
+                b.duration >= 6,
+                `${id}: break [${b.startDate}..${b.endDate}] duration ${b.duration} < minContinuousBreakDuration (6)`
+            );
+        }
+    }
 });

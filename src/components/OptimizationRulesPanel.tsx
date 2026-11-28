@@ -888,8 +888,49 @@ export function OptimizationRulesPanel() {
                                     Break Duration Rules
                                 </h4>
                                 <p className="text-xs text-muted-foreground">
-                                    Customize the minimum consecutive calendar days (including weekends & Singapore public holidays) for each break definition below, then select a suggested break permutation for your PTO pool.
+                                    Configure the minimum consecutive calendar days required to count as a continuous break, customize the Short / Medium / Long / Extended break definitions, or select a suggested break permutation.
                                 </p>
+                            </div>
+
+                            {/* 0. Minimum Continuous Break Duration Threshold */}
+                            <div className="p-4 rounded-2xl bg-amber-500/10 dark:bg-amber-500/15 border border-amber-500/30 flex flex-wrap items-center justify-between gap-4">
+                                <div className="space-y-0.5 max-w-2xl">
+                                    <label
+                                        htmlFor="min-continuous-break-duration"
+                                        className="text-xs md:text-sm font-bold text-amber-950 dark:text-amber-200 block"
+                                    >
+                                        Minimum days to count as a continuous break (calendar days)
+                                    </label>
+                                    <p className="text-[11px] text-muted-foreground">
+                                        Blocks shorter than this threshold (e.g. a 3-day weekend + 1 PH or isolated 3-day leave) will not be counted or highlighted as a continuous break, and the algorithms will recalculate to build breaks of at least this length.
+                                    </p>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <input
+                                        id="min-continuous-break-duration"
+                                        type="number"
+                                        min={2}
+                                        max={30}
+                                        value={rules.breakDuration.minContinuousBreakDuration ?? 4}
+                                        onChange={e => {
+                                            const nextMinCont = Math.max(
+                                                2,
+                                                Math.min(30, Number(e.target.value) || 4)
+                                            );
+                                            setRules(prev => ({
+                                                ...prev,
+                                                breakDuration: {
+                                                    ...prev.breakDuration,
+                                                    minContinuousBreakDuration: nextMinCont
+                                                }
+                                            }));
+                                        }}
+                                        className="w-24 px-3 py-1.5 rounded-xl bg-white dark:bg-black/40 border border-amber-500/40 font-bold text-sm text-center focus:outline-none focus:ring-2 focus:ring-amber-500"
+                                    />
+                                    <span className="text-xs font-semibold text-amber-900 dark:text-amber-200">
+                                        days & above
+                                    </span>
+                                </div>
                             </div>
 
                             {/* 1. Break Duration Definitions (Short / Medium / Long / Extended) */}

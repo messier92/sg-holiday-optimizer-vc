@@ -37,6 +37,7 @@ export interface BreakCategoryRule {
 }
 
 export interface BreakDurationRules {
+    minContinuousBreakDuration: number; // Minimum consecutive calendar days (PTO + weekends + PH) to count as a continuous break (default 4)
     short: BreakCategoryRule;
     medium: BreakCategoryRule;
     long: BreakCategoryRule;
@@ -435,6 +436,7 @@ export function createDefaultRules(): SharedOptimizationRules {
         ict: createDefaultICTRules(),
         saturdayHolidays: {},
         breakDuration: {
+            minContinuousBreakDuration: 4,
             short: { enabled: false, minDuration: 4, minCount: 0, maxCount: null },
             medium: { enabled: false, minDuration: 7, minCount: 0, maxCount: null },
             long: { enabled: false, minDuration: 10, minCount: 0, maxCount: null },

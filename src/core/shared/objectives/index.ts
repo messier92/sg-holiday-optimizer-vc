@@ -220,6 +220,10 @@ export function evaluateObjective(
             sec.preserve_pto_for_non_ict.weight * (nonICTBreaksWithPTO * 5 + unusedPTO * 2);
     }
 
+    const minContDuration = Math.max(1, rules.breakDuration.minContinuousBreakDuration ?? 4);
+    // Penalize any PTO-consuming off-block that fails to reach minContinuousBreakDuration (e.g. scattered 1-day/3-day AL blocks)
+    const shortBlockPenalty = allOffBlocksPenalty(calendarDays, ptoSet, ictSet, rules, minContDuration);
+
     // Backend consideration: prioritise placing leave / Christmas Off-in-Lieu on 27 Dec 2027 instead of 31 Dec 2027
     // (since 31 Dec is commonly an implied unofficial half-day)
     const dec27PreferenceBonus =
@@ -228,7 +232,8 @@ export function evaluateObjective(
     // Canonical tie-breaking so equal primary + secondary scores still prefer using credited Off-in-Lieu first, then more break days & efficiency
     secondaryScore +=
         oilConsumed * 0.25 +
-        dec27PreferenceBonus +
+        dec27PreferenceBonus -
+        shortBlockPenalty +
         totalCalendarDaysOff * 0.01 +
         qualifyingBreakCount * 0.005 +
         ptoEfficiency * 0.001 +
@@ -269,6 +274,23 @@ export function compareEvaluations(
     return a.combinedScore - b.combinedScore;
 }
 
+function allOffBlocksPenalty(
+    calendarDays: CalendarDay[],
+    ptoSet: ReadonlySet<string>,
+    ictSet: ReadonlySet<string>,
+    rules: SharedOptimizationRules,
+    minContDuration: number
+): number {
+    const { allOffBlocks } = analyzeBreaks(calendarDays, ptoSet, rules.breakDuration, ictSet);
+    let penalty = 0;
+    for (const b of allOffBlocks) {
+        if (b.ptoUsed > 0 && b.ictUsed === 0 && b.duration < minContDuration) {
+            penalty += (minContDuration - b.duration) * 15;
+        }
+    }
+    return penalty;
+}
+
 /**
  * Computes the linear interval coefficient for ILP / CP-SAT interval variables.
  */
@@ -278,29 +300,35 @@ export function computeIntervalObjectiveWeight(
     totalCalendarDays: number,
     enableLexicographic = true
 ): number {
+    const minContDuration = Math.max(1, rules.breakDuration.minContinuousBreakDuration ?? 4);
+    const meetsMinCont = interval.calDuration >= minContDuration;
+    const effectiveCalDuration = meetsMinCont ? interval.calDuration : interval.ptoCost;
+
     let primaryPart = 0;
     switch (rules.objectives.primary) {
         case 'maximize_total_days_off':
-            primaryPart = interval.calDuration;
+            primaryPart = effectiveCalDuration;
             break;
         case 'maximize_qualifying_breaks':
-            primaryPart = interval.isQualifying ? 1 : 0;
+            primaryPart = meetsMinCont && interval.isQualifying ? 1 : 0;
             break;
         case 'maximize_extended_breaks':
-            primaryPart = interval.matchedCategories.includes('extended') ? 1 : 0;
+            primaryPart = meetsMinCont && interval.matchedCategories.includes('extended') ? 1 : 0;
             break;
         case 'maximize_pto_efficiency':
-            primaryPart = interval.ptoCost > 0 ? interval.calDuration / interval.ptoCost : 0;
+            primaryPart = interval.ptoCost > 0 ? effectiveCalDuration / interval.ptoCost : 0;
             break;
         case 'maximize_ict_utilization':
         case 'combine_ict_with_pto_and_holidays':
-            primaryPart = interval.calDuration;
+            primaryPart = effectiveCalDuration;
             break;
         case 'maximize_break_distribution': {
             const center = (interval.calStartIdx + interval.calEndIdx) / 2;
             const normPos = totalCalendarDays > 0 ? center / totalCalendarDays : 0.5;
             const interiorBonus = 1 - Math.abs(normPos - 0.5) * 0.5;
-            primaryPart = (interval.isQualifying ? 10 : 2) * interiorBonus + interval.calDuration * 0.2;
+            primaryPart =
+                (meetsMinCont && interval.isQualifying ? 10 : 1) * interiorBonus +
+                effectiveCalDuration * 0.2;
             break;
         }
         case 'minimize_pto_consumption':
@@ -312,10 +340,13 @@ export function computeIntervalObjectiveWeight(
     let secondaryPart = 0;
 
     if (sec.prefer_longer_breaks.enabled) {
-        secondaryPart += sec.prefer_longer_breaks.weight * (interval.calDuration * interval.calDuration * 0.1);
+        secondaryPart +=
+            sec.prefer_longer_breaks.weight * (effectiveCalDuration * effectiveCalDuration * 0.1);
     }
     if (sec.prefer_more_frequent_breaks.enabled) {
-        secondaryPart += sec.prefer_more_frequent_breaks.weight * (interval.isQualifying ? 7 : 2);
+        secondaryPart +=
+            sec.prefer_more_frequent_breaks.weight *
+            (meetsMinCont && interval.isQualifying ? 7 : 0.5);
     }
     if (sec.minimize_consecutive_pto.enabled) {
         secondaryPart -= sec.minimize_consecutive_pto.weight * (interval.ptoCost * 3);
@@ -324,7 +355,11 @@ export function computeIntervalObjectiveWeight(
         secondaryPart += sec.minimize_unused_pto.weight * (interval.ptoCost * 4);
     }
     if (sec.maximize_total_days_off.enabled) {
-        secondaryPart += sec.maximize_total_days_off.weight * (interval.calDuration * 2);
+        secondaryPart += sec.maximize_total_days_off.weight * (effectiveCalDuration * 2);
+    }
+
+    if (!meetsMinCont) {
+        secondaryPart -= (minContDuration - interval.calDuration) * 25;
     }
 
     // Backend consideration: prioritise 2027-12-27 over 2027-12-31 (implied half-day on New Year's Eve)
@@ -334,8 +369,8 @@ export function computeIntervalObjectiveWeight(
 
     secondaryPart +=
         dec27IntervalBonus +
-        interval.calDuration * 0.01 +
-        (interval.isQualifying ? 0.005 : 0);
+        effectiveCalDuration * 0.01 +
+        (meetsMinCont && interval.isQualifying ? 0.005 : 0);
 
     return enableLexicographic ? primaryPart * 100000 + secondaryPart : primaryPart * 50 + secondaryPart;
 }

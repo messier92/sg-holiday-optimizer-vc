@@ -36,12 +36,16 @@ export function evaluateClosedBreakGain(
     }
 
     const { rules } = input;
+    const minContDuration = Math.max(1, rules.breakDuration.minContinuousBreakDuration ?? 4);
+    const meetsMinCont = curOffDays >= minContDuration || curBreakICT > 0;
     const nonIctOffDays = Math.max(0, curOffDays - curBreakICT);
     const rawClassification = classifyBreakDuration(nonIctOffDays, rules.breakDuration);
     const filteredMatched =
-        curBreakICT > 0
-            ? rawClassification.matchedCategories.filter(c => c !== 'extended')
-            : rawClassification.matchedCategories;
+        !meetsMinCont
+            ? []
+            : curBreakICT > 0
+              ? rawClassification.matchedCategories.filter(c => c !== 'extended')
+              : rawClassification.matchedCategories;
     const classification = {
         isQualifying: filteredMatched.length > 0,
         primaryCategory:
@@ -50,7 +54,8 @@ export function evaluateClosedBreakGain(
                 : ('Uncategorized' as const),
         matchedCategories: filteredMatched
     };
-    const isActiveBreak = classification.isQualifying || curBreakPTO > 0 || curBreakICT > 0;
+    const isActiveBreak =
+        curBreakICT > 0 || (meetsMinCont && (classification.isQualifying || curBreakPTO > 0));
 
     let shortAdd = 0;
     let mediumAdd = 0;

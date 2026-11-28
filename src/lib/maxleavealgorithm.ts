@@ -18,7 +18,8 @@ export function getMaximizePTO(
     endDate?: string,
     excludedDates?: ReadonlySet<string>,
     requiredDates?: ReadonlySet<string>,
-    creditedOilEarnDates?: readonly string[]
+    creditedOilEarnDates?: readonly string[],
+    minContinuousBreakDuration = 4
 ): string[] {
     const start = new Date(startDate);
     start.setHours(0, 0, 0, 0);
@@ -151,10 +152,16 @@ export function getMaximizePTO(
                 if (i < 5 && selectedPTOs.has(toDateStr(t))) existingPTOsInWeek.push(t);
             }
 
+            const minContDays = Math.max(1, minContinuousBreakDuration);
+
             // Inner Evaluation Logic
             const evaluateCandidate = (cand: Candidate) => {
                 const cStart = cand.breakRange.start;
                 const cEnd = cand.breakRange.end;
+                const candBreakDays = Math.round((cEnd - cStart) / ONE_DAY_MS) + 1;
+                if (candBreakDays < minContDays) {
+                    return;
+                }
 
                 let valid = true;
 
@@ -207,7 +214,12 @@ export function getMaximizePTO(
 
             if (fillDates.length > 0 && fillDates.length <= remainingPTOs) {
                 const hasConsecutive = hasConsecutiveHolidays(holidaysInWeek);
-                const priority = hasConsecutive ? 1 : 3;
+                const weekdayHolidaysCount = holidaysInWeek.filter(t => {
+                    const dow = new Date(t).getDay();
+                    return dow !== 0 && dow !== 6;
+                }).length;
+                // Prioritize weeks with public holidays (4 PTO days -> 9-day break) ahead of plain 5-PTO-day weeks
+                const priority = hasConsecutive ? 1 : weekdayHolidaysCount > 0 ? 1.5 : 3;
 
                 evaluateCandidate({
                     dates: fillDates,
@@ -215,13 +227,21 @@ export function getMaximizePTO(
                     restDaysGained: 9,
                     breakRange: { start: monTime - 2 * ONE_DAY_MS, end: monTime + 6 * ONE_DAY_MS }
                 });
-            } else if (fillDates.length > remainingPTOs && remainingPTOs > 0) {
+            } else if (
+                fillDates.length > remainingPTOs &&
+                remainingPTOs >= Math.max(2, minContDays - 2) &&
+                holidaysInWeek.length > 0
+            ) {
+                // Only take a partial week if it connects to a weekend/holiday and forms at least minContDays continuous break
                 const partialDates = fillDates.slice(0, remainingPTOs);
                 evaluateCandidate({
                     dates: partialDates,
-                    priority: 5,
+                    priority: 4.8,
                     restDaysGained: partialDates.length + 2,
-                    breakRange: { start: monTime - 2 * ONE_DAY_MS, end: monTime + (partialDates.length - 1) * ONE_DAY_MS }
+                    breakRange: {
+                        start: monTime - 2 * ONE_DAY_MS,
+                        end: monTime + (partialDates.length - 1) * ONE_DAY_MS
+                    }
                 });
             }
 
@@ -265,12 +285,32 @@ export function getMaximizePTO(
                 if (prev >= start.getTime() && prev <= endOfYear.getTime() && !isHoliday(prev) && !isExcluded(prevStr) && !selectedPTOs.has(prevStr)) {
                     const d = new Date(prev).getDay();
                     if (d !== 0 && d !== 6) {
+                        // Compute full continuous break span including adjacent weekends
+                        let bStart = prev;
+                        while (
+                            new Date(bStart - ONE_DAY_MS).getDay() === 0 ||
+                            new Date(bStart - ONE_DAY_MS).getDay() === 6 ||
+                            isHoliday(bStart - ONE_DAY_MS) ||
+                            selectedPTOs.has(toDateStr(bStart - ONE_DAY_MS))
+                        ) {
+                            bStart -= ONE_DAY_MS;
+                        }
+                        let bEnd = hTime;
+                        while (
+                            new Date(bEnd + ONE_DAY_MS).getDay() === 0 ||
+                            new Date(bEnd + ONE_DAY_MS).getDay() === 6 ||
+                            isHoliday(bEnd + ONE_DAY_MS) ||
+                            selectedPTOs.has(toDateStr(bEnd + ONE_DAY_MS))
+                        ) {
+                            bEnd += ONE_DAY_MS;
+                        }
+                        const spanDays = Math.round((bEnd - bStart) / ONE_DAY_MS) + 1;
                         // Deprioritise 31st December (implied half-day) compared to 27th December
                         evaluateCandidate({
                             dates: [prevStr],
                             priority: prevStr === '2027-12-31' ? 4.5 : 4,
-                            restDaysGained: 2,
-                            breakRange: { start: prev, end: hTime }
+                            restDaysGained: spanDays,
+                            breakRange: { start: bStart, end: bEnd }
                         });
                     }
                 }
@@ -280,11 +320,30 @@ export function getMaximizePTO(
                 if (next >= start.getTime() && next <= endOfYear.getTime() && !isHoliday(next) && !isExcluded(nextStr) && !selectedPTOs.has(nextStr)) {
                     const d = new Date(next).getDay();
                     if (d !== 0 && d !== 6) {
+                        let bStart = hTime;
+                        while (
+                            new Date(bStart - ONE_DAY_MS).getDay() === 0 ||
+                            new Date(bStart - ONE_DAY_MS).getDay() === 6 ||
+                            isHoliday(bStart - ONE_DAY_MS) ||
+                            selectedPTOs.has(toDateStr(bStart - ONE_DAY_MS))
+                        ) {
+                            bStart -= ONE_DAY_MS;
+                        }
+                        let bEnd = next;
+                        while (
+                            new Date(bEnd + ONE_DAY_MS).getDay() === 0 ||
+                            new Date(bEnd + ONE_DAY_MS).getDay() === 6 ||
+                            isHoliday(bEnd + ONE_DAY_MS) ||
+                            selectedPTOs.has(toDateStr(bEnd + ONE_DAY_MS))
+                        ) {
+                            bEnd += ONE_DAY_MS;
+                        }
+                        const spanDays = Math.round((bEnd - bStart) / ONE_DAY_MS) + 1;
                         evaluateCandidate({
                             dates: [nextStr],
                             priority: 4,
-                            restDaysGained: 2,
-                            breakRange: { start: hTime, end: next }
+                            restDaysGained: spanDays,
+                            breakRange: { start: bStart, end: bEnd }
                         });
                     }
                 }
@@ -327,7 +386,45 @@ export function getMaximizePTO(
             for (const d of iterationState.best.dates) selectedPTOs.add(d);
             remainingPTOs -= iterationState.best.dates.length;
         } else {
-            break;
+            // If leftover PTO days could not form a new standalone break >= minContDays,
+            // attach them to extend existing selected PTO breaks so no small isolated AL blocks are created
+            let extendedAny = false;
+            const sortedSelected = Array.from(selectedPTOs).sort();
+            for (const sDate of sortedSelected) {
+                if (remainingPTOs <= 0) break;
+                const sTime = new Date(sDate).setHours(0, 0, 0, 0);
+                for (const dir of [1, -1]) {
+                    let probe = sTime + dir * ONE_DAY_MS;
+                    while (
+                        probe >= start.getTime() &&
+                        probe <= endOfYear.getTime() &&
+                        (new Date(probe).getDay() === 0 ||
+                            new Date(probe).getDay() === 6 ||
+                            isHoliday(probe) ||
+                            selectedPTOs.has(toDateStr(probe)))
+                    ) {
+                        probe += dir * ONE_DAY_MS;
+                    }
+                    const probeStr = toDateStr(probe);
+                    const probeDow = new Date(probe).getDay();
+                    if (
+                        remainingPTOs > 0 &&
+                        probe >= start.getTime() &&
+                        probe <= endOfYear.getTime() &&
+                        probeDow !== 0 &&
+                        probeDow !== 6 &&
+                        !isHoliday(probe) &&
+                        !isExcluded(probeStr) &&
+                        !selectedPTOs.has(probeStr)
+                    ) {
+                        selectedPTOs.add(probeStr);
+                        remainingPTOs--;
+                        extendedAny = true;
+                        break;
+                    }
+                }
+            }
+            if (!extendedAny) break;
         }
     }
 

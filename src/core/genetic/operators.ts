@@ -327,7 +327,44 @@ export function repairChromosomeGenes(
             order.push((k + offset) % M);
         }
 
-        const preferredClusterCap = Math.min(maxConsec ?? 5, 5);
+        const minContDuration = Math.max(
+            1,
+            rules.breakDuration.minContinuousBreakDuration ?? 4
+        );
+        const preferredClusterCap = Math.min(
+            maxConsec ?? 10,
+            Math.max(5, Math.ceil((minContDuration * 5) / 7))
+        );
+
+        const getClusterCalDuration = (workIdx: number): number => {
+            let a = workIdx;
+            while (a > 0 && genes[a - 1] === 1) a--;
+            let b = workIdx;
+            while (b + 1 < M && genes[b + 1] === 1) b++;
+            const cStart = a === 0 ? 0 : ctx.workingDays[a - 1].index + 1;
+            const cEnd =
+                b === M - 1 ? ctx.calendarDays.length - 1 : ctx.workingDays[b + 1].index - 1;
+            return cEnd - cStart + 1;
+        };
+
+        // Upgrade any existing 1-day PTO cluster whose calendar duration is < minContDuration by extending it
+        for (let idx = 0; idx < M && count < targetFillPTO; idx++) {
+            if (genes[idx] === 1 && getClusterCalDuration(idx) < minContDuration) {
+                while (getClusterCalDuration(idx) < minContDuration && count < targetFillPTO) {
+                    let a = idx;
+                    while (a > 0 && genes[a - 1] === 1) a--;
+                    let b = idx;
+                    while (b + 1 < M && genes[b + 1] === 1) b++;
+                    if (b + 1 < M && canAddAt(b + 1)) {
+                        count++;
+                    } else if (a - 1 >= 0 && canAddAt(a - 1)) {
+                        count++;
+                    } else {
+                        break;
+                    }
+                }
+            }
+        }
 
         // Phase A: Extend existing clusters first (avoids creating new spacing locks)
         extendExistingClusters(targetFillPTO);

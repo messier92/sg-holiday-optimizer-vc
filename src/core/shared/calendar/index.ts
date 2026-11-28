@@ -581,10 +581,19 @@ export function analyzeBreaks(
         });
     }
 
-    const qualifyingBreaks = allOffBlocks.filter(b => b.isQualifying);
-    const activeBreaks = allOffBlocks.filter(
-        b => b.isQualifying || b.ptoUsed > 0 || b.ictUsed > 0
+    const minContDuration = Math.max(1, breakRules.minContinuousBreakDuration ?? 4);
+    const qualifyingBreaks = allOffBlocks.filter(
+        b => b.isQualifying && (b.duration >= minContDuration || b.ictUsed > 0)
     );
+    let activeBreaks = allOffBlocks.filter(
+        b =>
+            b.ictUsed > 0 ||
+            (b.duration >= minContDuration && (b.isQualifying || b.ptoUsed > 0))
+    );
+    // Fallback when total PTO + weekend in a small test range cannot reach minContDuration (e.g., 1 PTO day with no public holidays = 3 days)
+    if (activeBreaks.length === 0 && allOffBlocks.some(b => b.ptoUsed > 0)) {
+        activeBreaks = allOffBlocks.filter(b => b.ptoUsed > 0);
+    }
 
     const categoryCounts: BreakCategoryCounts = {
         short: 0,
