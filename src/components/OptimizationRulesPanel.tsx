@@ -32,12 +32,7 @@ const PRIMARY_OBJECTIVE_OPTIONS: Array<{ value: PrimaryObjective; label: string 
     { value: 'maximize_qualifying_breaks', label: 'Maximize number of qualifying breaks' },
     { value: 'maximize_extended_breaks', label: 'Maximize number of extended breaks' },
     { value: 'maximize_pto_efficiency', label: 'Maximize PTO efficiency' },
-    { value: 'maximize_ict_utilization', label: 'Maximize ICT utilization' },
-    { value: 'maximize_break_distribution', label: 'Distribute ICT periods & breaks throughout the year' },
-    {
-        value: 'combine_ict_with_pto_and_holidays',
-        label: 'Combine ICT with PTO and public holidays to create longer breaks'
-    },
+    { value: 'maximize_break_distribution', label: 'Distribute breaks throughout the year' },
     {
         value: 'minimize_pto_consumption',
         label: 'Minimize PTO consumption while satisfying break requirements'
@@ -49,7 +44,6 @@ const SECONDARY_OBJECTIVE_LABELS: Array<{ key: SecondaryObjectiveKey; label: str
     { key: 'prefer_more_frequent_breaks', label: 'Prefer more frequent breaks throughout the year' },
     { key: 'prefer_evenly_distributed_breaks', label: 'Prefer evenly distributed breaks' },
     { key: 'minimize_consecutive_pto', label: 'Minimize consecutive PTO working days' },
-    { key: 'minimize_unused_pto', label: 'Minimize unused PTO' },
     { key: 'maximize_total_days_off', label: 'Maximize total calendar days off' }
 ];
 
