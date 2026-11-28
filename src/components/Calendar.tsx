@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import {
@@ -27,6 +27,7 @@ import {
     type SaturdayHolidayMode
 } from '@/core';
 import { useOptimization, type AppRoute } from '@/context/OptimizationContext';
+import { OptimizationQuestionnaire } from './OptimizationQuestionnaire';
 import { OptimizationRulesPanel } from './OptimizationRulesPanel';
 import { ResultSummaryPanel } from './ResultSummaryPanel';
 
@@ -353,6 +354,7 @@ export function SingaporeCalendarGrid({
 
 export function Calendar() {
     const year = 2027;
+    const [questionnaireCompleted, setQuestionnaireCompleted] = useState<boolean>(false);
     const {
         startDate,
         endDate,
@@ -566,7 +568,7 @@ export function Calendar() {
     return (
         <section id="calendar" className="py-24 bg-background relative overflow-hidden">
             <div className="container mx-auto px-6 relative z-10">
-                <div className="text-center mb-12">
+                <div className="text-center mb-10">
                     <h2 className="text-3xl md:text-5xl font-bold mb-6 bg-clip-text text-transparent bg-gradient-to-r from-indigo-500 to-purple-500">
                         2027 Calendar
                     </h2>
@@ -575,57 +577,67 @@ export function Calendar() {
                     </p>
                 </div>
 
-                {/* Active Calendar Visualization Mode Switcher */}
-                <div className="mb-8 flex flex-wrap items-center justify-center gap-2">
-                    <span className="text-xs font-semibold text-muted-foreground mr-1">
-                        Visualizing on Calendar:
-                    </span>
-                    <button
-                        type="button"
-                        onClick={() => setActiveCalendarSource('legacy')}
-                        className={cn(
-                            'px-3 py-1.5 rounded-full text-xs font-semibold transition-all border',
-                            activeCalendarSource === 'legacy'
-                                ? 'bg-indigo-600 text-white border-indigo-600 shadow-md shadow-indigo-500/20'
-                                : 'bg-white/50 dark:bg-white/5 border-white/20 hover:bg-indigo-500/10'
-                        )}
-                    >
-                        Default Quick Planner ({legacyPTODates.length} PTO)
-                    </button>
-                    {ALL_ALGORITHMS.map(id => {
-                        const res = results[id];
-                        const stale = isResultStale(id);
-                        if (!res || stale) return null;
-                        const meta = ALGORITHM_METADATA[id];
-                        return (
+                {/* Optimization Objectives Questionnaire placed directly above the 2027 Calendar before the calendar is loaded */}
+                <OptimizationQuestionnaire
+                    isCompleted={questionnaireCompleted}
+                    onCompletedChange={setQuestionnaireCompleted}
+                />
+
+                {questionnaireCompleted && (
+                    <>
+                        {/* Active Calendar Visualization Mode Switcher */}
+                        <div className="mb-8 flex flex-wrap items-center justify-center gap-2">
+                            <span className="text-xs font-semibold text-muted-foreground mr-1">
+                                Visualizing on Calendar:
+                            </span>
                             <button
-                                key={id}
                                 type="button"
-                                onClick={() => setActiveCalendarSource(id)}
+                                onClick={() => setActiveCalendarSource('legacy')}
                                 className={cn(
                                     'px-3 py-1.5 rounded-full text-xs font-semibold transition-all border',
-                                    activeCalendarSource === id
-                                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-md shadow-emerald-500/20'
-                                        : 'bg-white/50 dark:bg-white/5 border-white/20 hover:bg-emerald-500/10'
+                                    activeCalendarSource === 'legacy'
+                                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-md shadow-indigo-500/20'
+                                        : 'bg-white/50 dark:bg-white/5 border-white/20 hover:bg-indigo-500/10'
                                 )}
                             >
-                                {meta.shortName}: {res.totalCalendarDaysOff}d off (
-                                {res.totalPTOConsumed} PTO)
+                                Default Quick Planner ({legacyPTODates.length} PTO)
                             </button>
-                        );
-                    })}
-                </div>
+                            {ALL_ALGORITHMS.map(id => {
+                                const res = results[id];
+                                const stale = isResultStale(id);
+                                if (!res || stale) return null;
+                                const meta = ALGORITHM_METADATA[id];
+                                return (
+                                    <button
+                                        key={id}
+                                        type="button"
+                                        onClick={() => setActiveCalendarSource(id)}
+                                        className={cn(
+                                            'px-3 py-1.5 rounded-full text-xs font-semibold transition-all border',
+                                            activeCalendarSource === id
+                                                ? 'bg-emerald-600 text-white border-emerald-600 shadow-md shadow-emerald-500/20'
+                                                : 'bg-white/50 dark:bg-white/5 border-white/20 hover:bg-emerald-500/10'
+                                        )}
+                                    >
+                                        {meta.shortName}: {res.totalCalendarDaysOff}d off (
+                                        {res.totalPTOConsumed} PTO)
+                                    </button>
+                                );
+                            })}
+                        </div>
 
-                <SingaporeCalendarGrid
-                    year={year}
-                    startDate={startDate}
-                    endDate={endDate}
-                    ptoDates={displayedPTODates}
-                    offInLieuDates={displayedOffInLieuDates}
-                    offInLieuLabels={offInLieuLabels}
-                    ictDates={displayedICTDates}
-                    continuousBreakDates={continuousBreakDates}
-                />
+                        <SingaporeCalendarGrid
+                            year={year}
+                            startDate={startDate}
+                            endDate={endDate}
+                            ptoDates={displayedPTODates}
+                            offInLieuDates={displayedOffInLieuDates}
+                            offInLieuLabels={offInLieuLabels}
+                            ictDates={displayedICTDates}
+                            continuousBreakDates={continuousBreakDates}
+                        />
+                    </>
+                )}
 
                 {/* Main Enhanced PTO Widget */}
                 <div className="mt-16 max-w-5xl mx-auto p-6 md:p-8 rounded-2xl bg-white/50 dark:bg-white/5 border border-white/20 backdrop-blur-sm">

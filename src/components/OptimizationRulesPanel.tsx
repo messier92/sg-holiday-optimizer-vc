@@ -22,30 +22,8 @@ import {
     isDateInProhibitedRange,
     resolveSaturdayHolidays,
     type BreakCategoryCounts,
-    type BreakCategoryName,
-    type PrimaryObjective,
-    type SecondaryObjectiveKey
+    type BreakCategoryName
 } from '@/core';
-
-const PRIMARY_OBJECTIVE_OPTIONS: Array<{ value: PrimaryObjective; label: string }> = [
-    { value: 'maximize_total_days_off', label: 'Maximize total continuous days away from work' },
-    { value: 'maximize_qualifying_breaks', label: 'Maximize number of qualifying breaks' },
-    { value: 'maximize_extended_breaks', label: 'Maximize number of extended breaks' },
-    { value: 'maximize_pto_efficiency', label: 'Maximize PTO efficiency' },
-    { value: 'maximize_break_distribution', label: 'Distribute breaks throughout the year' },
-    {
-        value: 'minimize_pto_consumption',
-        label: 'Minimize PTO consumption while satisfying break requirements'
-    }
-];
-
-const SECONDARY_OBJECTIVE_LABELS: Array<{ key: SecondaryObjectiveKey; label: string }> = [
-    { key: 'prefer_longer_breaks', label: 'Prefer longer continuous breaks' },
-    { key: 'prefer_more_frequent_breaks', label: 'Prefer more frequent breaks throughout the year' },
-    { key: 'prefer_evenly_distributed_breaks', label: 'Prefer evenly distributed breaks' },
-    { key: 'minimize_consecutive_pto', label: 'Minimize consecutive PTO working days' },
-    { key: 'maximize_total_days_off', label: 'Maximize total calendar days off' }
-];
 
 const BREAK_CATEGORIES: Array<{
     key: BreakCategoryName;
@@ -1063,117 +1041,6 @@ export function OptimizationRulesPanel() {
                                                     <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
                                                 )}
                                             </button>
-                                        );
-                                    })}
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Optimization Objectives */}
-                        <div className="space-y-4">
-                            <h4 className="font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider text-xs">
-                                Optimization Objectives
-                            </h4>
-
-                            <div className="p-3 rounded-xl bg-white/50 dark:bg-black/20 border border-white/10">
-                                <label className="block text-xs font-semibold mb-1.5">
-                                    Primary Objective
-                                </label>
-                                <select
-                                    value={rules.objectives.primary}
-                                    onChange={e =>
-                                        setRules(prev => ({
-                                            ...prev,
-                                            objectives: {
-                                                ...prev.objectives,
-                                                primary: e.target.value as PrimaryObjective
-                                            }
-                                        }))
-                                    }
-                                    className="w-full px-3 py-2 rounded-lg bg-white dark:bg-zinc-900 border border-neutral-300 dark:border-white/20 text-sm font-medium"
-                                >
-                                    {PRIMARY_OBJECTIVE_OPTIONS.map(opt => (
-                                        <option key={opt.value} value={opt.value}>
-                                            {opt.label}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-
-                            <div>
-                                <label className="block text-xs font-semibold mb-2">
-                                    Secondary Objectives & Weights (Lexicographic / Weighted Tie-Breaking)
-                                </label>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                                    {SECONDARY_OBJECTIVE_LABELS.map(({ key, label }) => {
-                                        const secCfg = rules.objectives.secondaries[key];
-                                        return (
-                                            <div
-                                                key={key}
-                                                className="p-3 rounded-xl bg-white/50 dark:bg-black/20 border border-white/10 flex items-center justify-between gap-2"
-                                            >
-                                                <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
-                                                    <input
-                                                        type="checkbox"
-                                                        checked={secCfg.enabled}
-                                                        onChange={e =>
-                                                            setRules(prev => ({
-                                                                ...prev,
-                                                                objectives: {
-                                                                    ...prev.objectives,
-                                                                    secondaries: {
-                                                                        ...prev.objectives.secondaries,
-                                                                        [key]: {
-                                                                            ...prev.objectives
-                                                                                .secondaries[key],
-                                                                            enabled: e.target.checked
-                                                                        }
-                                                                    }
-                                                                }
-                                                            }))
-                                                        }
-                                                        className="rounded text-indigo-600"
-                                                    />
-                                                    <span>{label}</span>
-                                                </label>
-                                                {secCfg.enabled && (
-                                                    <div className="flex items-center gap-1">
-                                                        <span className="text-[10px] text-muted-foreground">
-                                                            W:
-                                                        </span>
-                                                        <input
-                                                            type="number"
-                                                            step="0.5"
-                                                            min={0.1}
-                                                            max={10}
-                                                            value={secCfg.weight}
-                                                            onChange={e =>
-                                                                setRules(prev => ({
-                                                                    ...prev,
-                                                                    objectives: {
-                                                                        ...prev.objectives,
-                                                                        secondaries: {
-                                                                            ...prev.objectives
-                                                                                .secondaries,
-                                                                            [key]: {
-                                                                                ...prev.objectives
-                                                                                    .secondaries[key],
-                                                                                weight: Math.max(
-                                                                                    0.1,
-                                                                                    Number(
-                                                                                        e.target.value
-                                                                                    )
-                                                                                )
-                                                                            }
-                                                                        }
-                                                                    }
-                                                                }))
-                                                            }
-                                                            className="w-14 px-1.5 py-0.5 rounded bg-white dark:bg-black/40 border border-neutral-300 dark:border-white/20 text-xs text-right"
-                                                        />
-                                                    </div>
-                                                )}
-                                            </div>
                                         );
                                     })}
                                 </div>
