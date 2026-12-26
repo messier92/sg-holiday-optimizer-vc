@@ -24,6 +24,7 @@ import {
     resolveSaturdayHolidays,
     solveCategoryConstrainedIntervals,
     type AlgorithmId,
+    type BreakCategoryName,
     type SaturdayHolidayMode
 } from '@/core';
 import { useOptimization, type AppRoute } from '@/context/OptimizationContext';
@@ -55,6 +56,13 @@ const MONTHS = [
 const DAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
 const ALL_ALGORITHMS: AlgorithmId[] = ['ilp', 'cpsat', 'dp', 'greedy', 'genetic'];
+
+const BREAK_CATEGORIES: Array<{ key: BreakCategoryName; label: string }> = [
+    { key: 'short', label: 'Short' },
+    { key: 'medium', label: 'Medium' },
+    { key: 'long', label: 'Long' },
+    { key: 'extended', label: 'Extended' }
+];
 
 function getDaysInMonth(year: number, month: number) {
     return new Date(year, month + 1, 0).getDate();
@@ -641,7 +649,7 @@ export function Calendar() {
                 )}
 
                 {/* Main Enhanced PTO Widget */}
-                <div className="mt-16 max-w-5xl mx-auto p-6 md:p-8 rounded-2xl bg-white/50 dark:bg-white/5 border border-white/20 backdrop-blur-sm">
+                <div className="mt-16 max-w-6xl mx-auto p-6 md:p-8 rounded-2xl bg-white/50 dark:bg-white/5 border border-white/20 backdrop-blur-sm">
                     {/* Section 2A: Algorithm Selection Checkboxes ABOVE Start Date / End Date */}
                     <div className="mb-8 p-5 rounded-2xl bg-gradient-to-br from-indigo-500/10 via-purple-500/5 to-transparent border border-indigo-500/20">
                         <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
@@ -817,8 +825,8 @@ export function Calendar() {
                         )}
                     </div>
 
-                    {/* Section 2B: Annual PTO Allowance Slider and Saturday Public Holidays (Off-in-Lieu) */}
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    {/* Section 2B: Annual PTO Allowance Slider, Break Duration Rules, and Saturday Public Holidays (Off-in-Lieu) */}
+                    <div className="grid grid-cols-1 lg:grid-cols-[1.1fr_0.9fr_1.1fr] gap-5">
                         <div className="p-6 rounded-2xl bg-white/60 dark:bg-black/25 border border-indigo-500/20 shadow-sm flex flex-col justify-between space-y-5">
                             <div className="space-y-4">
                                 <div className="flex items-center justify-between">
@@ -884,6 +892,106 @@ export function Calendar() {
                                     <span>30 days</span>
                                 </div>
                             </div>
+                        </div>
+
+                        {/* Compact Break Duration Rules Widget */}
+                        <div className="p-5 rounded-2xl bg-white/60 dark:bg-black/25 border border-indigo-500/20 shadow-sm flex flex-col justify-between space-y-3">
+                            <div className="space-y-3">
+                                <div className="flex items-center justify-between gap-2">
+                                    <h4 className="text-sm font-bold text-foreground">
+                                        Break Duration Rules
+                                    </h4>
+                                    <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-300">
+                                        cal. days
+                                    </span>
+                                </div>
+
+                                <div className="p-2.5 rounded-xl bg-amber-500/10 dark:bg-amber-500/15 border border-amber-500/30 flex items-center justify-between gap-2">
+                                    <label
+                                        htmlFor="min-continuous-break-duration"
+                                        className="text-xs font-semibold text-amber-950 dark:text-amber-200 leading-tight"
+                                    >
+                                        Min. continuous break
+                                    </label>
+                                    <div className="flex items-center gap-1 shrink-0">
+                                        <input
+                                            id="min-continuous-break-duration"
+                                            type="number"
+                                            min={2}
+                                            max={30}
+                                            value={rules.breakDuration.minContinuousBreakDuration ?? 4}
+                                            onChange={e => {
+                                                const nextMinCont = Math.max(
+                                                    2,
+                                                    Math.min(30, Number(e.target.value) || 4)
+                                                );
+                                                setRules(prev => ({
+                                                    ...prev,
+                                                    breakDuration: {
+                                                        ...prev.breakDuration,
+                                                        minContinuousBreakDuration: nextMinCont
+                                                    }
+                                                }));
+                                            }}
+                                            className="w-14 px-2 py-1 rounded-lg bg-white dark:bg-black/40 border border-amber-500/40 font-bold text-xs text-center focus:outline-none focus:ring-2 focus:ring-amber-500"
+                                        />
+                                        <span className="text-[11px] font-medium text-amber-900 dark:text-amber-200">
+                                            d+
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-2">
+                                    {BREAK_CATEGORIES.map(({ key, label }) => {
+                                        const catRule = rules.breakDuration[key];
+                                        return (
+                                            <div
+                                                key={key}
+                                                className="px-2.5 py-2 rounded-xl bg-white/70 dark:bg-black/30 border border-white/15 flex items-center justify-between gap-1.5"
+                                            >
+                                                <label
+                                                    htmlFor={`break-def-${key}`}
+                                                    className="text-xs font-medium text-foreground"
+                                                >
+                                                    {label}
+                                                </label>
+                                                <div className="flex items-center gap-1 shrink-0">
+                                                    <input
+                                                        id={`break-def-${key}`}
+                                                        type="number"
+                                                        min={1}
+                                                        max={60}
+                                                        value={catRule.minDuration}
+                                                        onChange={e =>
+                                                            setRules(prev => ({
+                                                                ...prev,
+                                                                breakDuration: {
+                                                                    ...prev.breakDuration,
+                                                                    [key]: {
+                                                                        ...prev.breakDuration[key],
+                                                                        minDuration: Math.max(
+                                                                            1,
+                                                                            Number(e.target.value)
+                                                                        )
+                                                                    }
+                                                                }
+                                                            }))
+                                                        }
+                                                        className="w-12 px-1.5 py-1 rounded-lg bg-white dark:bg-black/40 border border-neutral-300 dark:border-white/20 text-xs font-semibold text-center focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                                    />
+                                                    <span className="text-[10px] text-muted-foreground">
+                                                        d
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+
+                            <p className="text-[10px] text-muted-foreground text-center">
+                                Includes weekends &amp; public holidays
+                            </p>
                         </div>
 
                         {/* Saturday Public Holidays (Off-in-Lieu) Container */}
@@ -971,13 +1079,13 @@ export function Calendar() {
                         </div>
                     </div>
 
-                    {/* Section 2C & 3: Collapsible Shared Optimization Rules & Preferences */}
+                    {/* Date Restrictions & ICT Periods */}
                     <OptimizationRulesPanel />
                 </div>
 
                 {/* Inline Algorithm Results & Comparison Preview when algorithms have executed */}
                 {freshResultIds.length > 0 && (
-                    <div className="mt-12 max-w-5xl mx-auto space-y-6">
+                    <div className="mt-12 max-w-6xl mx-auto space-y-6">
                         <div className="flex flex-wrap items-center justify-between gap-3">
                             <h3 className="text-xl font-bold">
                                 Optimization Results ({freshResultIds.length} algorithm(s))
