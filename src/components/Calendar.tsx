@@ -1,15 +1,19 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import {
     AlertCircle,
     BarChart3,
     CheckSquare,
+    ClipboardList,
+    Download,
     ExternalLink,
     Loader2,
     Play,
+    RotateCcw,
     Sparkles,
     Square,
+    Upload,
     XCircle
 } from 'lucide-react';
 import { getMaximizePTO } from '@/lib/maxleavealgorithm';
@@ -20,15 +24,21 @@ import {
     buildCalendarDays,
     extractICTPeriods,
     generateCandidateICTSchedules,
+    generateSampleHolidayCSV,
+    parseHolidayCSV,
     partitionLeaveIntoOffInLieuAndPTO,
     resolveSaturdayHolidays,
     solveCategoryConstrainedIntervals,
     type AlgorithmId,
     type BreakCategoryName,
+    type PublicHoliday,
     type SaturdayHolidayMode
 } from '@/core';
 import { useOptimization, type AppRoute } from '@/context/OptimizationContext';
-import { OptimizationQuestionnaire } from './OptimizationQuestionnaire';
+import {
+    OptimizationQuestionnaire,
+    type QuestionnaireEvaluation
+} from './OptimizationQuestionnaire';
 import { OptimizationRulesPanel } from './OptimizationRulesPanel';
 import { ResultSummaryPanel } from './ResultSummaryPanel';
 
@@ -76,6 +86,7 @@ export interface SingaporeCalendarGridProps {
     year?: number;
     startDate: string;
     endDate: string;
+    publicHolidays?: PublicHoliday[];
     ptoDates: string[];
     offInLieuDates?: string[];
     offInLieuLabels?: Record<string, string>;
@@ -86,13 +97,14 @@ export interface SingaporeCalendarGridProps {
 }
 
 /**
- * Shared 12-month Singapore 2027 Calendar visualization component reused across
+ * Shared 12-month Calendar visualization component reused across
  * the main page, individual algorithm pages, and the comparison view.
  */
 export function SingaporeCalendarGrid({
     year = 2027,
     startDate,
     endDate,
+    publicHolidays = PUBLIC_HOLIDAYS_2027,
     ptoDates,
     offInLieuDates = [],
     offInLieuLabels = {},
@@ -107,9 +119,9 @@ export function SingaporeCalendarGrid({
 
     const ictPeriods = useMemo(() => {
         if (ictDates.length === 0) return [];
-        const calDays = buildCalendarDays(startDate, endDate, PUBLIC_HOLIDAYS_2027);
+        const calDays = buildCalendarDays(startDate, endDate, publicHolidays);
         return extractICTPeriods(calDays, ictDates);
-    }, [startDate, endDate, ictDates]);
+    }, [startDate, endDate, publicHolidays, ictDates]);
 
     return (
         <div>
@@ -215,7 +227,7 @@ export function SingaporeCalendarGrid({
                                         2,
                                         '0'
                                     )}-${String(day).padStart(2, '0')}`;
-                                    const holiday = PUBLIC_HOLIDAYS_2027.find(
+                                    const holiday = publicHolidays.find(
                                         h => h.date === dateStr
                                     );
                                     const isOffInLieu = offInLieuSet.has(dateStr);
@@ -309,7 +321,10 @@ export function SingaporeCalendarGrid({
                                             ))}
                                             {janWeekDays.map(day => {
                                                 const dateStr = `${nextYear}-01-${String(day).padStart(2, '0')}`;
-                                                const isNewYear2028 = dateStr === `${nextYear}-01-01`;
+                                                const nextYearHoliday = publicHolidays.find(
+                                                    h => h.date === dateStr
+                                                );
+                                                const isNewYearNext = Boolean(nextYearHoliday);
                                                 const isInContinuousBreak =
                                                     day <= 2 && continuousBreakDates.has(dateStr);
                                                 const date = new Date(nextYear, 0, day);
@@ -323,26 +338,24 @@ export function SingaporeCalendarGrid({
                                                             'aspect-square flex items-center justify-center rounded-lg transition-colors relative group cursor-default',
                                                             isInContinuousBreak &&
                                                                 'ring-2 ring-amber-400/75 ring-offset-1 ring-offset-transparent',
-                                                            isNewYear2028
+                                                            isNewYearNext
                                                                 ? 'bg-gradient-to-br from-amber-300 via-yellow-400 to-amber-500 text-amber-950 font-bold shadow-md shadow-amber-500/30 border border-amber-500/50'
                                                                 : isWeekend
                                                                   ? 'bg-indigo-500/5 text-indigo-700 dark:text-indigo-300'
                                                                   : undefined
                                                         )}
                                                         title={
-                                                            isNewYear2028
-                                                                ? "New Year's Day (2028)"
-                                                                : isInContinuousBreak
-                                                                  ? 'Part of Continuous Break'
-                                                                  : undefined
+                                                            nextYearHoliday?.name ??
+                                                            (isInContinuousBreak
+                                                                ? 'Part of Continuous Break'
+                                                                : undefined)
                                                         }
                                                     >
                                                         {day}
-                                                        {(isNewYear2028 || isInContinuousBreak) && (
+                                                        {(isNewYearNext || isInContinuousBreak) && (
                                                             <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs bg-gray-900 text-white rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-50 pointer-events-none">
-                                                                {isNewYear2028
-                                                                    ? "New Year's Day (2028)"
-                                                                    : 'Continuous Break'}
+                                                                {nextYearHoliday?.name ??
+                                                                    'Continuous Break'}
                                                             </div>
                                                         )}
                                                     </div>
@@ -361,11 +374,22 @@ export function SingaporeCalendarGrid({
 }
 
 export function Calendar() {
-    const year = 2027;
-    const [questionnaireCompleted, setQuestionnaireCompleted] = useState<boolean>(false);
+    const [showQuestionnaire, setShowQuestionnaire] = useState<boolean>(false);
+    const [lastRecommendation, setLastRecommendation] = useState<QuestionnaireEvaluation | null>(
+        null
+    );
+    const [csvErrors, setCsvErrors] = useState<string[]>([]);
+    const [csvWarnings, setCsvWarnings] = useState<string[]>([]);
+    const csvInputRef = useRef<HTMLInputElement | null>(null);
+
     const {
         startDate,
         endDate,
+        publicHolidays,
+        holidaySourceLabel,
+        isCustomHolidays,
+        setCustomHolidays,
+        resetPublicHolidays,
         duration,
         setDuration,
         selectedAlgorithms,
@@ -387,9 +411,58 @@ export function Calendar() {
         navigate
     } = useOptimization();
 
+    const year = Number(startDate.slice(0, 4)) || 2027;
+
+    const handleCSVUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (!file) return;
+
+        if (!file.name.toLowerCase().endsWith('.csv')) {
+            setCsvErrors(['Please upload a .csv file in the format ["Holiday","Date"] (DD-MM-YYYY).']);
+            setCsvWarnings([]);
+            return;
+        }
+
+        try {
+            const text = await file.text();
+            const parsed = parseHolidayCSV(text);
+            if (parsed.errors.length > 0) {
+                setCsvErrors(parsed.errors);
+                setCsvWarnings(parsed.warnings);
+                return;
+            }
+            setCsvErrors([]);
+            setCsvWarnings(parsed.warnings);
+            setCustomHolidays(
+                parsed.holidays,
+                `${file.name} (${parsed.holidays.length} holidays)`,
+                parsed.detectedYear
+            );
+        } catch (err) {
+            setCsvErrors([
+                err instanceof Error ? err.message : 'Unable to read the selected CSV file.'
+            ]);
+            setCsvWarnings([]);
+        }
+    };
+
+    const handleDownloadSampleCSV = () => {
+        const csvContent = generateSampleHolidayCSV(publicHolidays);
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `public-holidays-${year}.csv`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+    };
+
     const saturdayResolution = useMemo(
-        () => resolveSaturdayHolidays(PUBLIC_HOLIDAYS_2027, rules.saturdayHolidays),
-        [rules.saturdayHolidays]
+        () => resolveSaturdayHolidays(publicHolidays, rules.saturdayHolidays),
+        [publicHolidays, rules.saturdayHolidays]
     );
 
     const setSaturdayHolidayMode = (holidayDate: string, mode: SaturdayHolidayMode) => {
@@ -411,12 +484,13 @@ export function Calendar() {
         legacyOffInLieuDates,
         legacyICTDates,
         requiredWorkingDaysCount,
-        creditedOilCount
+        creditedOilCount,
+        eligibleWorkingDaysCount
     } = useMemo(() => {
         const calDays = buildCalendarDays(
             startDate,
             endDate,
-            PUBLIC_HOLIDAYS_2027,
+            publicHolidays,
             rules.restrictions,
             rules.ict,
             rules.saturdayHolidays
@@ -425,15 +499,19 @@ export function Calendar() {
             startDate,
             endDate,
             ptoAllowance: duration,
-            publicHolidays: PUBLIC_HOLIDAYS_2027,
+            publicHolidays,
             rules
         });
         const defaultICTDates = candidateICTSchedules[0] ?? [];
         const excludedDates = new Set<string>(defaultICTDates);
         const requiredDates = new Set<string>();
         const fixedOilDatesInRange: string[] = [];
+        let eligibleWorking = 0;
 
         for (const d of calDays) {
+            if (d.isEligibleWorkingDay && !d.isBlackout && !excludedDates.has(d.date)) {
+                eligibleWorking++;
+            }
             if (d.isBlackout) {
                 excludedDates.add(d.date);
             }
@@ -446,7 +524,7 @@ export function Calendar() {
         }
 
         const effectiveHolidaysForLegacy = [
-            ...PUBLIC_HOLIDAYS_2027,
+            ...publicHolidays,
             ...Array.from(saturdayResolution.fixedOffInLieuMap.entries()).map(([d, label]) => ({
                 date: d,
                 name: label
@@ -468,7 +546,7 @@ export function Calendar() {
                       startDate,
                       endDate,
                       ptoAllowance: duration,
-                      publicHolidays: PUBLIC_HOLIDAYS_2027,
+                      publicHolidays,
                       rules
                   },
                   defaultICTDates,
@@ -490,7 +568,7 @@ export function Calendar() {
             );
         const { creditedOILDates, regularPTODates } = partitionLeaveIntoOffInLieuAndPTO(
             rawLegacyLeave,
-            PUBLIC_HOLIDAYS_2027,
+            publicHolidays,
             rules.saturdayHolidays
         );
 
@@ -501,9 +579,18 @@ export function Calendar() {
             ).sort(),
             legacyICTDates: defaultICTDates,
             requiredWorkingDaysCount: requiredDates.size,
-            creditedOilCount: creditedOilEarnDates.length
+            creditedOilCount: creditedOilEarnDates.length,
+            eligibleWorkingDaysCount: eligibleWorking
         };
-    }, [startDate, endDate, duration, rules, saturdayResolution]);
+    }, [startDate, endDate, publicHolidays, duration, rules, saturdayResolution]);
+
+    const sliderMax = Math.max(
+        40,
+        Math.min(
+            eligibleWorkingDaysCount || 365,
+            Math.max(40, Math.ceil((duration + 10) / 10) * 10)
+        )
+    );
 
     const remainingPTO = Math.max(
         0,
@@ -548,7 +635,7 @@ export function Calendar() {
         const calDays = buildCalendarDays(
             startDate,
             endDate,
-            PUBLIC_HOLIDAYS_2027,
+            publicHolidays,
             rules.restrictions,
             rules.ict,
             rules.saturdayHolidays
@@ -564,6 +651,7 @@ export function Calendar() {
         activeAlgoResult,
         startDate,
         endDate,
+        publicHolidays,
         legacyPTODates,
         legacyOffInLieuDates,
         legacyICTDates,
@@ -579,74 +667,80 @@ export function Calendar() {
             <div className="container mx-auto px-6 relative z-10">
                 <div className="text-center mb-10">
                     <h2 className="text-3xl md:text-5xl font-bold mb-6 bg-clip-text text-transparent bg-gradient-to-r from-indigo-500 to-purple-500">
-                        2027 Calendar
+                        {year} Calendar
                     </h2>
                     <p className="text-muted-foreground text-lg max-w-2xl mx-auto">
-                        Plan your holidays around these official dates.
+                        Plan your holidays around {isCustomHolidays ? 'your uploaded public holidays' : 'these official dates'}.
                     </p>
                 </div>
 
-                {/* Optimization Objectives Questionnaire placed directly above the 2027 Calendar before the calendar is loaded */}
-                <OptimizationQuestionnaire
-                    isCompleted={questionnaireCompleted}
-                    onCompletedChange={setQuestionnaireCompleted}
-                />
-
-                {questionnaireCompleted && (
-                    <>
-                        {/* Active Calendar Visualization Mode Switcher */}
-                        <div className="mb-8 flex flex-wrap items-center justify-center gap-2">
-                            <span className="text-xs font-semibold text-muted-foreground mr-1">
-                                Visualizing on Calendar:
-                            </span>
+                {/* Active Calendar Visualization Mode Switcher (GA loaded by default) */}
+                <div className="mb-8 flex flex-wrap items-center justify-center gap-2">
+                    <span className="text-xs font-semibold text-muted-foreground mr-1">
+                        Visualizing on Calendar:
+                    </span>
+                    {ALL_ALGORITHMS.map(id => {
+                        const res = results[id];
+                        const stale = isResultStale(id);
+                        const isAlgoRunning = runningAlgorithms[id];
+                        if (!res && !isAlgoRunning) return null;
+                        const meta = ALGORITHM_METADATA[id];
+                        return (
                             <button
+                                key={id}
                                 type="button"
-                                onClick={() => setActiveCalendarSource('legacy')}
+                                onClick={() => setActiveCalendarSource(id)}
                                 className={cn(
-                                    'px-3 py-1.5 rounded-full text-xs font-semibold transition-all border',
-                                    activeCalendarSource === 'legacy'
-                                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-md shadow-indigo-500/20'
-                                        : 'bg-white/50 dark:bg-white/5 border-white/20 hover:bg-indigo-500/10'
+                                    'px-3 py-1.5 rounded-full text-xs font-semibold transition-all border inline-flex items-center gap-1.5',
+                                    activeCalendarSource === id
+                                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-md shadow-emerald-500/20'
+                                        : 'bg-white/50 dark:bg-white/5 border-white/20 hover:bg-emerald-500/10'
                                 )}
                             >
-                                Default Quick Planner ({legacyPTODates.length} PTO)
+                                {isAlgoRunning && !res ? (
+                                    <>
+                                        <Loader2 className="w-3 h-3 animate-spin" />
+                                        {meta.shortName}: Optimizing...
+                                    </>
+                                ) : stale ? (
+                                    `${meta.shortName}: Refreshing...`
+                                ) : (
+                                    `${meta.shortName}: ${res!.totalCalendarDaysOff}d off (${res!.totalPTOConsumed} PTO)`
+                                )}
                             </button>
-                            {ALL_ALGORITHMS.map(id => {
-                                const res = results[id];
-                                const stale = isResultStale(id);
-                                if (!res || stale) return null;
-                                const meta = ALGORITHM_METADATA[id];
-                                return (
-                                    <button
-                                        key={id}
-                                        type="button"
-                                        onClick={() => setActiveCalendarSource(id)}
-                                        className={cn(
-                                            'px-3 py-1.5 rounded-full text-xs font-semibold transition-all border',
-                                            activeCalendarSource === id
-                                                ? 'bg-emerald-600 text-white border-emerald-600 shadow-md shadow-emerald-500/20'
-                                                : 'bg-white/50 dark:bg-white/5 border-white/20 hover:bg-emerald-500/10'
-                                        )}
-                                    >
-                                        {meta.shortName}: {res.totalCalendarDaysOff}d off (
-                                        {res.totalPTOConsumed} PTO)
-                                    </button>
-                                );
-                            })}
-                        </div>
+                        );
+                    })}
+                    <button
+                        type="button"
+                        onClick={() => setActiveCalendarSource('legacy')}
+                        className={cn(
+                            'px-3 py-1.5 rounded-full text-xs font-semibold transition-all border',
+                            activeCalendarSource === 'legacy'
+                                ? 'bg-indigo-600 text-white border-indigo-600 shadow-md shadow-indigo-500/20'
+                                : 'bg-white/50 dark:bg-white/5 border-white/20 hover:bg-indigo-500/10'
+                        )}
+                    >
+                        Quick Planner ({legacyPTODates.length} PTO)
+                    </button>
+                    {runningAlgorithms.genetic && activeCalendarSource === 'genetic' && results.genetic && (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                            <Loader2 className="w-3 h-3 animate-spin" />
+                            Updating GA...
+                        </span>
+                    )}
+                </div>
 
-                        <SingaporeCalendarGrid
-                            year={year}
-                            startDate={startDate}
-                            endDate={endDate}
-                            ptoDates={displayedPTODates}
-                            offInLieuDates={displayedOffInLieuDates}
-                            offInLieuLabels={offInLieuLabels}
-                            ictDates={displayedICTDates}
-                            continuousBreakDates={continuousBreakDates}
-                        />
-                    </>
-                )}
+                <SingaporeCalendarGrid
+                    year={year}
+                    startDate={startDate}
+                    endDate={endDate}
+                    publicHolidays={publicHolidays}
+                    ptoDates={displayedPTODates}
+                    offInLieuDates={displayedOffInLieuDates}
+                    offInLieuLabels={offInLieuLabels}
+                    ictDates={displayedICTDates}
+                    continuousBreakDates={continuousBreakDates}
+                />
 
                 {/* Main Enhanced PTO Widget */}
                 <div className="mt-16 max-w-6xl mx-auto p-6 md:p-8 rounded-2xl bg-white/50 dark:bg-white/5 border border-white/20 backdrop-blur-sm">
@@ -662,10 +756,55 @@ export function Calendar() {
                                     Select one or more algorithms to configure, execute, and compare using your shared date range and PTO allowance below.
                                 </p>
                             </div>
-                            <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-indigo-500/30">
-                                {selectedAlgorithmIds.length} of 5 selected
-                            </span>
+                            <div className="flex flex-wrap items-center gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setShowQuestionnaire(prev => !prev)}
+                                    className={cn(
+                                        'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all',
+                                        showQuestionnaire
+                                            ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                                            : 'bg-white/70 dark:bg-black/30 text-indigo-700 dark:text-indigo-300 border-indigo-500/35 hover:bg-indigo-500/15'
+                                    )}
+                                >
+                                    <ClipboardList className="w-3.5 h-3.5" />
+                                    {showQuestionnaire ? 'Hide Questionnaire' : 'Help Me Choose (Questionnaire)'}
+                                </button>
+                                <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-indigo-500/30">
+                                    {selectedAlgorithmIds.length} of 5 selected
+                                </span>
+                            </div>
                         </div>
+
+                        {lastRecommendation && !showQuestionnaire && (
+                            <div className="mb-4 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs flex flex-wrap items-center justify-between gap-2">
+                                <div className="space-y-0.5">
+                                    <span className="font-bold text-emerald-800 dark:text-emerald-200">
+                                        Questionnaire Recommendation:{' '}
+                                        {ALGORITHM_METADATA[lastRecommendation.bestFitAlgorithm].name}
+                                    </span>
+                                    <span className="block text-[11px] text-muted-foreground">
+                                        {lastRecommendation.profileSummary}
+                                    </span>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowQuestionnaire(true)}
+                                    className="px-2.5 py-1 rounded-lg bg-white/70 dark:bg-black/30 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-semibold hover:bg-emerald-500/15"
+                                >
+                                    Retake
+                                </button>
+                            </div>
+                        )}
+
+                        {showQuestionnaire && (
+                            <div className="mb-5">
+                                <OptimizationQuestionnaire
+                                    onClose={() => setShowQuestionnaire(false)}
+                                    onSubmitted={ev => setLastRecommendation(ev)}
+                                />
+                            </div>
+                        )}
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                             {ALL_ALGORITHMS.map(id => {
@@ -825,25 +964,138 @@ export function Calendar() {
                         )}
                     </div>
 
+                    {/* Public Holidays CSV Upload Bar */}
+                    <div className="mb-6 p-4 rounded-2xl bg-white/60 dark:bg-black/25 border border-indigo-500/20 flex flex-col gap-3">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div className="space-y-0.5">
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <span className="text-sm font-bold text-foreground">
+                                        Public Holidays (.csv)
+                                    </span>
+                                    <span
+                                        className={cn(
+                                            'px-2.5 py-0.5 rounded-full text-[11px] font-semibold border',
+                                            isCustomHolidays
+                                                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                                                : 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 border-indigo-500/25'
+                                        )}
+                                    >
+                                        {holidaySourceLabel}
+                                    </span>
+                                </div>
+                                <p className="text-[11px] text-muted-foreground">
+                                    Upload a custom <code className="px-1 py-0.5 rounded bg-neutral-200/70 dark:bg-white/10">.csv</code> file in format{' '}
+                                    <code className="px-1 py-0.5 rounded bg-neutral-200/70 dark:bg-white/10">&quot;Holiday&quot;,&quot;Date&quot;</code>{' '}
+                                    with dates in <strong>DD-MM-YYYY</strong> (parsed locally in your browser).
+                                </p>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2">
+                                <input
+                                    ref={csvInputRef}
+                                    type="file"
+                                    accept=".csv,text/csv"
+                                    onChange={e => void handleCSVUpload(e)}
+                                    className="hidden"
+                                />
+                                <button
+                                    type="button"
+                                    onClick={() => csvInputRef.current?.click()}
+                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-500 transition-colors shadow-sm"
+                                >
+                                    <Upload className="w-3.5 h-3.5" />
+                                    Upload CSV
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={handleDownloadSampleCSV}
+                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white/70 dark:bg-white/10 border border-indigo-500/25 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/10 transition-colors"
+                                >
+                                    <Download className="w-3.5 h-3.5" />
+                                    Sample CSV
+                                </button>
+                                {isCustomHolidays && (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            resetPublicHolidays();
+                                            setCsvErrors([]);
+                                            setCsvWarnings([]);
+                                        }}
+                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/15 border border-amber-500/35 text-amber-800 dark:text-amber-200 hover:bg-amber-500/25 transition-colors"
+                                    >
+                                        <RotateCcw className="w-3.5 h-3.5" />
+                                        Reset to SG 2027
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+
+                        {csvErrors.length > 0 && (
+                            <div className="p-2.5 rounded-xl bg-red-500/10 border border-red-500/30 text-red-700 dark:text-red-300 text-xs space-y-1">
+                                <div className="font-bold flex items-center gap-1.5">
+                                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                                    CSV Upload Failed (current holidays unchanged):
+                                </div>
+                                <ul className="list-disc list-inside space-y-0.5 pl-1">
+                                    {csvErrors.slice(0, 6).map((err, i) => (
+                                        <li key={i}>{err}</li>
+                                    ))}
+                                    {csvErrors.length > 6 && (
+                                        <li>...and {csvErrors.length - 6} more error(s).</li>
+                                    )}
+                                </ul>
+                            </div>
+                        )}
+
+                        {csvWarnings.length > 0 && (
+                            <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-200 text-xs space-y-0.5">
+                                {csvWarnings.slice(0, 4).map((w, i) => (
+                                    <div key={i}>{w}</div>
+                                ))}
+                                {csvWarnings.length > 4 && (
+                                    <div>...and {csvWarnings.length - 4} more warning(s).</div>
+                                )}
+                            </div>
+                        )}
+                    </div>
+
                     {/* Section 2B: Annual PTO Allowance Slider, Break Duration Rules, and Saturday Public Holidays (Off-in-Lieu) */}
                     <div className="grid grid-cols-1 lg:grid-cols-[1.1fr_0.9fr_1.1fr] gap-5">
                         <div className="p-6 rounded-2xl bg-white/60 dark:bg-black/25 border border-indigo-500/20 shadow-sm flex flex-col justify-between space-y-5">
                             <div className="space-y-4">
-                                <div className="flex items-center justify-between">
+                                <div className="flex items-center justify-between gap-3">
                                     <div>
                                         <label
-                                            htmlFor="duration-slider"
+                                            htmlFor="duration-input"
                                             className="text-base font-bold text-foreground block"
                                         >
                                             Total PTO Days
                                         </label>
                                         <span className="text-xs text-muted-foreground">
-                                            Annual Paid Time Off allowance for 2027
+                                            Annual Paid Time Off allowance for {year} (uncapped)
                                         </span>
                                     </div>
-                                    <span className="text-2xl font-extrabold text-indigo-600 dark:text-indigo-400">
-                                        {duration} days
-                                    </span>
+                                    <div className="flex items-center gap-1.5 shrink-0">
+                                        <input
+                                            id="duration-input"
+                                            type="number"
+                                            min={0}
+                                            step={1}
+                                            value={duration}
+                                            onChange={e =>
+                                                setDuration(
+                                                    e.target.value === ''
+                                                        ? 0
+                                                        : Math.max(0, Number(e.target.value) || 0)
+                                                )
+                                            }
+                                            className="w-20 px-2.5 py-1.5 rounded-xl bg-white dark:bg-black/40 border border-indigo-500/40 text-xl font-extrabold text-indigo-600 dark:text-indigo-400 text-center focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                        />
+                                        <span className="text-sm font-bold text-indigo-600 dark:text-indigo-400">
+                                            days
+                                        </span>
+                                    </div>
                                 </div>
 
                                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
@@ -879,17 +1131,17 @@ export function Calendar() {
                                     id="duration-slider"
                                     type="range"
                                     min="0"
-                                    max="30"
-                                    value={duration}
+                                    max={sliderMax}
+                                    value={Math.min(duration, sliderMax)}
                                     onChange={e => setDuration(Number(e.target.value))}
                                     className="w-full h-2.5 bg-neutral-200 dark:bg-zinc-700 rounded-lg appearance-none cursor-pointer accent-indigo-600 dark:accent-indigo-500"
                                 />
                                 <div className="flex justify-between mt-1.5 text-xs text-muted-foreground font-medium">
-                                    <span>0 days</span>
-                                    <span>7 days</span>
-                                    <span>14 days</span>
-                                    <span>21 days</span>
-                                    <span>30 days</span>
+                                    <span>0d</span>
+                                    <span>{Math.round(sliderMax * 0.25)}d</span>
+                                    <span>{Math.round(sliderMax * 0.5)}d</span>
+                                    <span>{Math.round(sliderMax * 0.75)}d</span>
+                                    <span>{sliderMax}d</span>
                                 </div>
                             </div>
                         </div>
@@ -1003,7 +1255,7 @@ export function Calendar() {
                                         Saturday Public Holidays (Off-in-Lieu)
                                     </h4>
                                     <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-800 dark:text-amber-200">
-                                        {saturdayResolution.saturdayHolidayItems.length} in 2027
+                                        {saturdayResolution.saturdayHolidayItems.length} in {year}
                                     </span>
                                 </div>
                                 <p className="text-[11px] text-muted-foreground leading-snug">

@@ -18,6 +18,7 @@ export function AlgorithmPage({ algorithmId }: { algorithmId: AlgorithmId }) {
     const {
         startDate,
         endDate,
+        publicHolidays,
         duration,
         rules,
         selectedAlgorithms,
@@ -38,6 +39,7 @@ export function AlgorithmPage({ algorithmId }: { algorithmId: AlgorithmId }) {
     const isRunning = runningAlgorithms[algorithmId];
     const progress = progressMap[algorithmId];
     const availablePTO = Math.max(0, duration - rules.allocation.reservePTODays);
+    const activeYear = Number(startDate.slice(0, 4)) || 2027;
 
     const continuousBreakDates = useMemo(() => {
         if (!result || stale) return new Set<string>();
@@ -330,15 +332,16 @@ export function AlgorithmPage({ algorithmId }: { algorithmId: AlgorithmId }) {
                 </div>
             )}
 
-            {/* 7. Results Visualization (Shared Singapore 2027 Calendar Component) */}
+            {/* 7. Results Visualization (Shared Calendar Component) */}
             <div className="space-y-4">
                 <h2 className="text-xl font-bold">
-                    2027 Calendar Visualization ({meta.shortName})
+                    {activeYear} Calendar Visualization ({meta.shortName})
                 </h2>
                 <SingaporeCalendarGrid
-                    year={2027}
+                    year={activeYear}
                     startDate={startDate}
                     endDate={endDate}
+                    publicHolidays={publicHolidays}
                     ptoDates={displayedPTO}
                     offInLieuDates={displayedOffInLieu}
                     ictDates={displayedICT}

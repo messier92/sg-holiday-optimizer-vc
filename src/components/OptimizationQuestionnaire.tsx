@@ -3,12 +3,11 @@ import {
     CheckCircle2,
     ClipboardList,
     Loader2,
-    RotateCcw,
-    Sparkles
+    Sparkles,
+    X
 } from 'lucide-react';
 import { useOptimization } from '@/context/OptimizationContext';
 import {
-    ALGORITHM_METADATA,
     type AlgorithmId,
     type PrimaryObjective,
     type SharedOptimizationRules
@@ -378,11 +377,11 @@ export function evaluateQuestionnaire(
 }
 
 export function OptimizationQuestionnaire({
-    isCompleted,
-    onCompletedChange
+    onClose,
+    onSubmitted
 }: {
-    isCompleted: boolean;
-    onCompletedChange: (completed: boolean) => void;
+    onClose?: () => void;
+    onSubmitted?: (evaluation: QuestionnaireEvaluation) => void;
 }) {
     const {
         rules,
@@ -399,8 +398,6 @@ export function OptimizationQuestionnaire({
         q5Profile: 'balanced'
     });
 
-    const [lastEvaluation, setLastEvaluation] = useState<QuestionnaireEvaluation | null>(null);
-    const [isEditing, setIsEditing] = useState<boolean>(!isCompleted);
     const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -408,58 +405,18 @@ export function OptimizationQuestionnaire({
         setIsSubmitting(true);
         try {
             const { evaluation, nextRules } = evaluateQuestionnaire(answers, rules);
-            setLastEvaluation(evaluation);
             setRules(nextRules);
             setAlgorithmSelected(evaluation.bestFitAlgorithm, true);
             setActiveCalendarSource(evaluation.bestFitAlgorithm);
-            onCompletedChange(true);
-            setIsEditing(false);
+            onSubmitted?.(evaluation);
+            onClose?.();
         } finally {
             setIsSubmitting(false);
         }
     };
 
-    const handleRetry = () => {
-        setIsEditing(true);
-    };
-
-    if (!isEditing && isCompleted && lastEvaluation) {
-        const meta = ALGORITHM_METADATA[lastEvaluation.bestFitAlgorithm];
-        return (
-            <div className="mb-10 max-w-5xl mx-auto p-5 md:p-6 rounded-3xl bg-gradient-to-br from-indigo-500/15 via-purple-500/10 to-emerald-500/10 border-2 border-indigo-500/35 shadow-lg backdrop-blur-sm">
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                    <div className="space-y-1.5 max-w-3xl">
-                        <div className="flex flex-wrap items-center gap-2">
-                            <span className="px-2.5 py-0.5 rounded-full text-xs font-extrabold uppercase tracking-wider bg-indigo-600 text-white">
-                                Best-Fit Algorithm Selected
-                            </span>
-                            <span className="text-base md:text-lg font-extrabold text-indigo-700 dark:text-indigo-300">
-                                {meta.name}
-                            </span>
-                        </div>
-                        <p className="text-xs md:text-sm text-foreground/90 leading-relaxed">
-                            {lastEvaluation.rationale}
-                        </p>
-                        <p className="text-[11px] text-muted-foreground font-medium">
-                            {lastEvaluation.profileSummary}
-                        </p>
-                    </div>
-
-                    <button
-                        type="button"
-                        onClick={handleRetry}
-                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs md:text-sm font-bold bg-white/80 dark:bg-black/40 text-indigo-700 dark:text-indigo-300 border border-indigo-500/40 hover:bg-indigo-500/15 transition-all shadow-sm shrink-0"
-                    >
-                        <RotateCcw className="w-4 h-4" />
-                        Retry Questionnaire
-                    </button>
-                </div>
-            </div>
-        );
-    }
-
     return (
-        <div className="mb-12 max-w-4xl mx-auto p-6 md:p-8 rounded-3xl bg-white/70 dark:bg-white/5 border-2 border-indigo-500/35 shadow-xl backdrop-blur-sm space-y-6">
+        <div className="mb-8 max-w-4xl mx-auto p-6 md:p-8 rounded-3xl bg-white/80 dark:bg-zinc-900/90 border-2 border-indigo-500/35 shadow-xl backdrop-blur-sm space-y-6">
             <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-indigo-500/20">
                 <div className="space-y-1">
                     <div className="flex items-center gap-2">
@@ -471,16 +428,18 @@ export function OptimizationQuestionnaire({
                         </h3>
                     </div>
                     <p className="text-xs md:text-sm text-muted-foreground">
-                        Answer the 5 questions below to determine the best-fit optimization algorithm and load your personalized 2027 Singapore Calendar.
+                        Answer these 5 questions to recommend the best-fit optimization algorithm and apply its objective weights to your calendar.
                     </p>
                 </div>
-                {isCompleted && (
+                {onClose && (
                     <button
                         type="button"
-                        onClick={() => setIsEditing(false)}
-                        className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+                        onClick={onClose}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-muted-foreground hover:text-foreground hover:bg-neutral-500/10 transition-colors"
+                        title="Close questionnaire"
                     >
-                        Keep Current Result →
+                        <X className="w-4 h-4" />
+                        Close
                     </button>
                 )}
             </div>
@@ -666,7 +625,7 @@ export function OptimizationQuestionnaire({
                 <div className="pt-3 border-t border-indigo-500/20 flex flex-wrap items-center justify-between gap-3">
                     <span className="text-xs text-muted-foreground flex items-center gap-1.5">
                         <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                        Selects the best-fit optimization algorithm and loads your 2027 Calendar.
+                        Selects and runs the best-fit optimization algorithm on your calendar.
                     </span>
 
                     <button
@@ -682,7 +641,7 @@ export function OptimizationQuestionnaire({
                         ) : (
                             <>
                                 <Sparkles className="w-4 h-4" />
-                                Submit & Load Best-Fit 2027 Calendar
+                                Apply Best-Fit Algorithm
                             </>
                         )}
                     </button>

@@ -10,25 +10,26 @@ import {
 } from 'lucide-react';
 import { useOptimization } from '@/context/OptimizationContext';
 import {
-    PUBLIC_HOLIDAYS_2027,
     diffCalendarDays,
-    isDateInProhibitedRange
+    isDateInProhibitedRange,
+    type PublicHoliday
 } from '@/core';
 
-function isWeekendOrHoliday(dateStr: string): string | null {
+function isWeekendOrHoliday(dateStr: string, publicHolidays: PublicHoliday[]): string | null {
     if (!dateStr) return null;
     const parts = dateStr.split('-').map(Number);
     if (parts.length !== 3) return null;
     const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
     const dow = d.getUTCDay();
     if (dow === 0 || dow === 6) return 'Weekend (already non-working)';
-    const ph = PUBLIC_HOLIDAYS_2027.find(h => h.date === dateStr);
+    const ph = publicHolidays.find(h => h.date === dateStr);
     if (ph) return `Public Holiday: ${ph.name} (already non-working)`;
     return null;
 }
 
 export function OptimizationRulesPanel() {
-    const { startDate, endDate, rules, setRules } = useOptimization();
+    const { startDate, endDate, publicHolidays, rules, setRules } = useOptimization();
+    const activeYear = startDate.slice(0, 4) || '2027';
 
     // Date restriction input states
     const [newReqRangeStart, setNewReqRangeStart] = useState('');
@@ -210,7 +211,7 @@ export function OptimizationRulesPanel() {
             const m = String(d.getUTCMonth() + 1).padStart(2, '0');
             const day = String(d.getUTCDate()).padStart(2, '0');
             const dStr = `${y}-${m}-${day}`;
-            if (!isWeekendOrHoliday(dStr)) {
+            if (!isWeekendOrHoliday(dStr, publicHolidays)) {
                 hasWorkingDay = true;
                 break;
             }
@@ -302,7 +303,7 @@ export function OptimizationRulesPanel() {
                             </h3>
                         </div>
                         <p className="text-xs md:text-sm text-muted-foreground mt-1.5 max-w-3xl">
-                            Lock in mandatory PTO date ranges you must take, or block prohibited date ranges where PTO cannot be allocated across 2027. Weekends and Singapore public holidays never consume PTO.
+                            Lock in mandatory PTO date ranges you must take, or block prohibited date ranges where PTO cannot be allocated across {activeYear}. Weekends and public holidays never consume PTO.
                         </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2 text-xs font-bold">

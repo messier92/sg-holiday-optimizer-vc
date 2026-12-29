@@ -10,7 +10,6 @@ import {
 } from 'lucide-react';
 import { useOptimization } from '@/context/OptimizationContext';
 import {
-    PUBLIC_HOLIDAYS_2027,
     buildCalendarDays,
     type OptimizationResult
 } from '@/core';
@@ -24,12 +23,13 @@ export function WorkingDaysSummaryCard({
     offInLieuDates?: string[];
     ictDates?: string[];
 }) {
-    const { startDate, endDate, includeWeekends, setIncludeWeekends, rules } = useOptimization();
+    const { startDate, endDate, publicHolidays, includeWeekends, setIncludeWeekends, rules } =
+        useOptimization();
 
     const calDays = buildCalendarDays(
         startDate,
         endDate,
-        PUBLIC_HOLIDAYS_2027,
+        publicHolidays,
         rules.restrictions,
         rules.ict,
         rules.saturdayHolidays

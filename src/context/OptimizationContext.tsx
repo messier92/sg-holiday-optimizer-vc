@@ -18,6 +18,7 @@ import {
     type AlgorithmId,
     type OptimizationProgress,
     type OptimizationResult,
+    type PublicHoliday,
     type SharedOptimizationInput,
     type SharedOptimizationRules
 } from '@/core';
@@ -31,7 +32,8 @@ export type AppRoute =
     | '/algorithms/genetic'
     | '/algorithms/compare';
 
-const STORAGE_KEY = 'sg_ph_optimizer_2027_state_v9';
+const STORAGE_KEY = 'sg_ph_optimizer_2027_state_v10';
+const DEFAULT_HOLIDAY_SOURCE_LABEL = 'Singapore 2027 (Default)';
 
 interface PersistedState {
     startDate: string;
@@ -42,6 +44,8 @@ interface PersistedState {
     selectedAlgorithms: Record<AlgorithmId, boolean>;
     rules: SharedOptimizationRules;
     algorithmConfigs: AlgorithmConfigs;
+    customHolidays?: PublicHoliday[];
+    holidaySourceLabel?: string;
 }
 
 interface OptimizationContextValue {
@@ -57,6 +61,17 @@ interface OptimizationContextValue {
     manualPTODates: Set<string>;
     toggleManualPTODate: (dateStr: string) => void;
     clearManualPTODates: () => void;
+
+    // Public Holidays (Default SG 2027 or uploaded CSV)
+    publicHolidays: PublicHoliday[];
+    holidaySourceLabel: string;
+    isCustomHolidays: boolean;
+    setCustomHolidays: (
+        holidays: PublicHoliday[],
+        label: string,
+        detectedYear?: number
+    ) => void;
+    resetPublicHolidays: () => void;
 
     // Algorithm selection
     selectedAlgorithms: Record<AlgorithmId, boolean>;
@@ -138,8 +153,8 @@ function loadPersistedState(): Partial<PersistedState> | null {
 export function OptimizationProvider({ children }: { children: ReactNode }) {
     const saved = useMemo(() => loadPersistedState(), []);
 
-    const [startDate, setStartDateState] = useState<string>('2027-01-01');
-    const [endDate, setEndDateState] = useState<string>('2028-01-02');
+    const [startDate, setStartDateState] = useState<string>(saved?.startDate ?? '2027-01-01');
+    const [endDate, setEndDateState] = useState<string>(saved?.endDate ?? '2028-01-02');
     const [duration, setDurationState] = useState<number>(saved?.duration ?? 7);
     const [includeWeekends, setIncludeWeekends] = useState<boolean>(
         saved?.includeWeekends ?? true
@@ -147,15 +162,25 @@ export function OptimizationProvider({ children }: { children: ReactNode }) {
     const [manualPTODates, setManualPTODates] = useState<Set<string>>(
         () => new Set(saved?.manualPTODates ?? [])
     );
+    const [customHolidays, setCustomHolidaysState] = useState<PublicHoliday[] | null>(() =>
+        Array.isArray(saved?.customHolidays) && saved.customHolidays.length > 0
+            ? saved.customHolidays
+            : null
+    );
+    const [holidaySourceLabel, setHolidaySourceLabel] = useState<string>(() =>
+        Array.isArray(saved?.customHolidays) && saved.customHolidays.length > 0
+            ? saved.holidaySourceLabel || 'Uploaded CSV'
+            : DEFAULT_HOLIDAY_SOURCE_LABEL
+    );
 
     const [selectedAlgorithms, setSelectedAlgorithms] = useState<Record<AlgorithmId, boolean>>(
         () =>
             saved?.selectedAlgorithms ?? {
-                ilp: true,
+                ilp: false,
                 cpsat: false,
                 dp: false,
-                greedy: true,
-                genetic: false
+                greedy: false,
+                genetic: true
             }
     );
 
@@ -205,9 +230,15 @@ export function OptimizationProvider({ children }: { children: ReactNode }) {
         greedy: false,
         genetic: false
     });
-    const [activeCalendarSource, setActiveCalendarSource] = useState<'legacy' | AlgorithmId>(
-        'legacy'
-    );
+    const [activeCalendarSource, setActiveCalendarSource] = useState<'legacy' | AlgorithmId>(() => {
+        if (saved?.selectedAlgorithms) {
+            if (saved.selectedAlgorithms.genetic) return 'genetic';
+            const order: AlgorithmId[] = ['ilp', 'cpsat', 'dp', 'greedy', 'genetic'];
+            const firstSelected = order.find(id => saved.selectedAlgorithms?.[id]);
+            if (firstSelected) return firstSelected;
+        }
+        return 'genetic';
+    });
     const [currentRoute, setCurrentRoute] = useState<AppRoute>(() => parseRouteFromLocation());
 
     const abortControllerRef = useRef<AbortController | null>(null);
@@ -240,7 +271,9 @@ export function OptimizationProvider({ children }: { children: ReactNode }) {
                 manualPTODates: Array.from(manualPTODates),
                 selectedAlgorithms,
                 rules,
-                algorithmConfigs
+                algorithmConfigs,
+                customHolidays: customHolidays ?? undefined,
+                holidaySourceLabel: customHolidays ? holidaySourceLabel : undefined
             };
             window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
         } catch {
@@ -254,7 +287,9 @@ export function OptimizationProvider({ children }: { children: ReactNode }) {
         manualPTODates,
         selectedAlgorithms,
         rules,
-        algorithmConfigs
+        algorithmConfigs,
+        customHolidays,
+        holidaySourceLabel
     ]);
 
     // Clear manual PTO dates outside [startDate, endDate]
@@ -283,7 +318,32 @@ export function OptimizationProvider({ children }: { children: ReactNode }) {
     }, []);
 
     const setDuration = useCallback((days: number) => {
-        setDurationState(Math.max(0, Math.min(60, days)));
+        const safe = Number.isFinite(days) ? Math.floor(days) : 0;
+        setDurationState(Math.max(0, safe));
+    }, []);
+
+    const publicHolidays = useMemo<PublicHoliday[]>(
+        () => customHolidays ?? PUBLIC_HOLIDAYS_2027,
+        [customHolidays]
+    );
+
+    const setCustomHolidays = useCallback(
+        (holidays: PublicHoliday[], label: string, detectedYear?: number) => {
+            setCustomHolidaysState(holidays);
+            setHolidaySourceLabel(label || 'Uploaded CSV');
+            if (detectedYear && Number.isFinite(detectedYear)) {
+                setStartDateState(`${detectedYear}-01-01`);
+                setEndDateState(`${detectedYear + 1}-01-02`);
+            }
+        },
+        []
+    );
+
+    const resetPublicHolidays = useCallback(() => {
+        setCustomHolidaysState(null);
+        setHolidaySourceLabel(DEFAULT_HOLIDAY_SOURCE_LABEL);
+        setStartDateState('2027-01-01');
+        setEndDateState('2028-01-02');
     }, []);
 
     const toggleManualPTODate = useCallback(
@@ -346,10 +406,10 @@ export function OptimizationProvider({ children }: { children: ReactNode }) {
             startDate,
             endDate,
             ptoAllowance: duration,
-            publicHolidays: PUBLIC_HOLIDAYS_2027,
+            publicHolidays,
             rules
         }),
-        [startDate, endDate, duration, rules]
+        [startDate, endDate, duration, publicHolidays, rules]
     );
 
     const currentConfigSignature = useMemo(
@@ -448,13 +508,14 @@ export function OptimizationProvider({ children }: { children: ReactNode }) {
         [sharedInput, algorithmConfigs]
     );
 
-    // Keep the active algorithm visualization synchronized when shared inputs (slider, dates, or prohibited ranges) change
+    // Keep the active algorithm visualization synchronized when shared inputs (slider, dates, holidays, or prohibited ranges) change
     useEffect(() => {
         if (activeCalendarSource === 'legacy') return;
         if (!selectedAlgorithms[activeCalendarSource]) {
             setActiveCalendarSource('legacy');
             return;
         }
+        if (runningAlgorithms[activeCalendarSource]) return;
         const res = results[activeCalendarSource];
         if (!res || res.configSignature !== currentConfigSignature) {
             const timer = window.setTimeout(() => {
@@ -465,6 +526,7 @@ export function OptimizationProvider({ children }: { children: ReactNode }) {
     }, [
         activeCalendarSource,
         selectedAlgorithms,
+        runningAlgorithms,
         results,
         currentConfigSignature,
         runSingleAlgorithm
@@ -561,6 +623,11 @@ export function OptimizationProvider({ children }: { children: ReactNode }) {
             manualPTODates,
             toggleManualPTODate,
             clearManualPTODates,
+            publicHolidays,
+            holidaySourceLabel,
+            isCustomHolidays: customHolidays !== null,
+            setCustomHolidays,
+            resetPublicHolidays,
             selectedAlgorithms,
             toggleAlgorithm,
             setAlgorithmSelected,
@@ -599,6 +666,11 @@ export function OptimizationProvider({ children }: { children: ReactNode }) {
             manualPTODates,
             toggleManualPTODate,
             clearManualPTODates,
+            publicHolidays,
+            holidaySourceLabel,
+            customHolidays,
+            setCustomHolidays,
+            resetPublicHolidays,
             selectedAlgorithms,
             toggleAlgorithm,
             setAlgorithmSelected,

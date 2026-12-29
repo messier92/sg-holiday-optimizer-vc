@@ -31,7 +31,7 @@ function AppContent() {
             {/* Simple Footer */}
             <footer className="border-t border-white/10 py-12 bg-background">
                 <div className="container mx-auto px-6 text-center text-sm text-muted-foreground">
-                    <p>© 2027 SG Holiday Optimizer. Vibe coded by GHLE.</p>
+                    <p>2027 Holiday Optimizer. Vibe coded by GHLE.</p>
                 </div>
             </footer>
         </div>

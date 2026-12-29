@@ -32,6 +32,7 @@ export function computeSharedConfigSignature(input: SharedOptimizationInput): st
         startDate: input.startDate,
         endDate: input.endDate,
         ptoAllowance: input.ptoAllowance,
+        publicHolidays: input.publicHolidays,
         rules: input.rules
     });
 }

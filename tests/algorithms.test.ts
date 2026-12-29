@@ -7,8 +7,10 @@ import {
     createDefaultAlgorithmConfigs,
     createDefaultRules,
     evaluateObjective,
+    generateSampleHolidayCSV,
     generateSuggestedBreakPermutations,
     isAllocationHardValid,
+    parseHolidayCSV,
     resolveSaturdayHolidays,
     runAlgorithmById,
     type AlgorithmId,
@@ -1181,4 +1183,70 @@ test('24. Saturday Public Holidays Off-in-Lieu: Next working day replacement (Mo
             );
         }
     }
+});
+
+test('25. Custom Public Holiday CSV Parser (["Holiday","Date"] in DD-MM-YYYY), Saturday OIL year inference, and uncapped PTO (>30 days)', async () => {
+    // 1. Valid quoted CSV with UTF-8 BOM, CRLF, header, escaped quotes, and commas inside holiday names
+    const bomCrlfCsv = [
+        '\uFEFF"Holiday","Date"',
+        '"New Year\'s Day","01-01-2028"',
+        '"Spring Festival, Day 1","26-01-2028"',
+        '"Founder\'s ""Special"" Day","05-08-2028"', // Saturday in 2028
+        '"Duplicate Date","01-01-2028"',
+        '"Christmas Day","25-12-2028"',
+        ''
+    ].join('\r\n');
+
+    const parsed = parseHolidayCSV(bomCrlfCsv);
+    assert.deepEqual(parsed.errors, []);
+    assert.equal(parsed.warnings.length, 1);
+    assert.equal(parsed.detectedYear, 2028);
+    assert.deepEqual(parsed.holidays, [
+        { date: '2028-01-01', name: "New Year's Day" },
+        { date: '2028-01-26', name: 'Spring Festival, Day 1' },
+        { date: '2028-08-05', name: 'Founder\'s "Special" Day' },
+        { date: '2028-12-25', name: 'Christmas Day' }
+    ]);
+
+    // 2. Saturday holiday resolution works dynamically for inferred 2028 year (2028-01-01 & 2028-08-05 are Saturdays)
+    const sat2028 = resolveSaturdayHolidays(parsed.holidays);
+    assert.deepEqual(
+        sat2028.saturdayHolidayItems.map(h => ({ date: h.date, nextWorkingDay: h.nextWorkingDay })),
+        [
+            { date: '2028-01-01', nextWorkingDay: '2028-01-03' },
+            { date: '2028-08-05', nextWorkingDay: '2028-08-07' }
+        ]
+    );
+
+    // 3. Round-trip generateSampleHolidayCSV -> parseHolidayCSV preserves all SG 2027 holidays
+    const sampleCsv = generateSampleHolidayCSV(PUBLIC_HOLIDAYS_2027);
+    const roundTripped = parseHolidayCSV(sampleCsv);
+    assert.deepEqual(roundTripped.errors, []);
+    assert.equal(roundTripped.detectedYear, 2027);
+    assert.deepEqual(roundTripped.holidays, PUBLIC_HOLIDAYS_2027);
+
+    // 4. Rejects invalid DD-MM-YYYY dates (non-leap Feb 29, day 32, YYYY-MM-DD format) and reversed columns
+    const badDates = parseHolidayCSV(
+        '"Holiday","Date"\n"Bad Leap","29-02-2027"\n"Bad Day","32-01-2027"\n"Wrong Format","2027-05-01"\n'
+    );
+    assert.equal(badDates.errors.length, 3);
+
+    const reversed = parseHolidayCSV('"Date","Holiday"\n"01-01-2027","New Year"');
+    assert.equal(reversed.errors.length, 1);
+
+    // 5. Genetic Algorithm handles uncapped PTO allowance > 30 days (e.g. 35 days) cleanly
+    const rules35 = createDefaultRules();
+    const configs = createDefaultAlgorithmConfigs();
+    configs.genetic.populationSize = 40;
+    configs.genetic.maxGenerations = 60;
+    const input35: SharedOptimizationInput = {
+        startDate: '2027-01-01',
+        endDate: '2028-01-02',
+        ptoAllowance: 35,
+        publicHolidays: PUBLIC_HOLIDAYS_2027,
+        rules: rules35
+    };
+    const gaRes35 = await runAlgorithmById('genetic', input35, configs);
+    assertCommonInvariants(gaRes35, input35);
+    assert.equal(gaRes35.totalPTOConsumed, 35);
 });

@@ -19,6 +19,7 @@ export function ComparisonPage() {
     const {
         startDate,
         endDate,
+        publicHolidays,
         duration,
         rules,
         selectedAlgorithmIds,
@@ -33,6 +34,7 @@ export function ComparisonPage() {
     const [calendarInspectAlgo, setCalendarInspectAlgo] = useState<AlgorithmId | null>(null);
 
     const availablePTO = Math.max(0, duration - rules.allocation.reservePTODays);
+    const activeYear = Number(startDate.slice(0, 4)) || 2027;
 
     // Filter valid, non-stale results among selected algorithms and rank by configured Primary Objective
     const validRankedResults: OptimizationResult[] = selectedAlgorithmIds
@@ -453,9 +455,10 @@ export function ComparisonPage() {
                         </div>
 
                         <SingaporeCalendarGrid
-                            year={2027}
+                            year={activeYear}
                             startDate={startDate}
                             endDate={endDate}
+                            publicHolidays={publicHolidays}
                             ptoDates={activeCalResult?.selectedPTODates ?? []}
                             offInLieuDates={activeCalResult?.selectedOffInLieuDates ?? []}
                             ictDates={activeCalResult?.selectedICTDates ?? []}

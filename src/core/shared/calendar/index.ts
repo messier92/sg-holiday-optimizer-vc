@@ -106,6 +106,38 @@ export interface SaturdayHolidayResolutionItem {
     mode: SaturdayHolidayMode;
 }
 
+export {
+    parseHolidayCSV,
+    parseDDMMYYYYToISO,
+    formatISOToDDMMYYYY,
+    generateSampleHolidayCSV,
+    type HolidayCSVParseResult
+} from './csv.ts';
+
+/**
+ * Infers the primary calendar year from a list of public holidays
+ * (most frequent year, breaking ties by earliest year). Defaults to 2027.
+ */
+export function inferPrimaryYear(publicHolidays: PublicHoliday[]): number {
+    if (publicHolidays.length === 0) return 2027;
+    const counts = new Map<number, number>();
+    for (const h of publicHolidays) {
+        const yr = Number(h.date.slice(0, 4));
+        if (Number.isFinite(yr)) {
+            counts.set(yr, (counts.get(yr) ?? 0) + 1);
+        }
+    }
+    let bestYear = 2027;
+    let bestCount = -1;
+    for (const [yr, count] of counts.entries()) {
+        if (count > bestCount || (count === bestCount && yr < bestYear)) {
+            bestCount = count;
+            bestYear = yr;
+        }
+    }
+    return bestYear;
+}
+
 /**
  * Resolves all public holidays that fall on a Saturday, computing their next working day
  * replacement date (typically Monday, or Tuesday if Monday is already a public holiday)
@@ -119,6 +151,8 @@ export function resolveSaturdayHolidays(
     fixedOffInLieuMap: Map<string, string>; // replacementDateStr -> original Saturday holiday name
     creditedOffInLieuHolidays: Array<{ earnDate: string; name: string }>;
 } {
+    const primaryYear = inferPrimaryYear(publicHolidays);
+    const primaryYearPrefix = `${primaryYear}-`;
     const holidaySet = new Set(publicHolidays.map(h => h.date));
     const claimedReplacementDates = new Set<string>();
     const saturdayHolidayItems: SaturdayHolidayResolutionItem[] = [];
@@ -128,7 +162,7 @@ export function resolveSaturdayHolidays(
     const sortedHolidays = [...publicHolidays].sort((a, b) => a.date.localeCompare(b.date));
 
     for (const h of sortedHolidays) {
-        if (!h.date.startsWith('2027-')) continue; // Exclude 2028 holidays (e.g. 2028-01-01) from 2027 Off-in-Lieu checkboxes
+        if (!h.date.startsWith(primaryYearPrefix)) continue; // Exclude next-year spillover holidays (e.g. 2028-01-01) from Off-in-Lieu checkboxes
         const ms = dateToUTCMs(h.date);
         const dow = new Date(ms).getUTCDay();
         if (dow !== 6) continue; // Only Saturday public holidays
@@ -192,6 +226,7 @@ export function partitionLeaveIntoOffInLieuAndPTO(
         };
     }
 
+    const yearEnd = `${inferPrimaryYear(publicHolidays)}-12-31`;
     const usedIndices = new Set<number>();
     const creditedOILDates: string[] = [];
 
@@ -200,7 +235,7 @@ export function partitionLeaveIntoOffInLieuAndPTO(
             if (
                 !usedIndices.has(j) &&
                 sortedDates[j] > credit.earnDate &&
-                sortedDates[j] <= '2027-12-31'
+                sortedDates[j] <= yearEnd
             ) {
                 usedIndices.add(j);
                 creditedOILDates.push(sortedDates[j]);
@@ -248,6 +283,7 @@ export function computeUsableCreditedOIL(
         .map(d => d.date)
         .sort();
 
+    const yearEnd = `${inferPrimaryYear(publicHolidays)}-12-31`;
     const usedWorkIndices = new Set<number>();
     const usableEarnDates: string[] = [];
 
@@ -256,7 +292,7 @@ export function computeUsableCreditedOIL(
             if (
                 !usedWorkIndices.has(j) &&
                 allowedWorkingDates[j] > credit.earnDate &&
-                allowedWorkingDates[j] <= '2027-12-31'
+                allowedWorkingDates[j] <= yearEnd
             ) {
                 usedWorkIndices.add(j);
                 usableEarnDates.push(credit.earnDate);
@@ -269,7 +305,7 @@ export function computeUsableCreditedOIL(
         usableCreditedOILCount: usableEarnDates.length,
         usableEarnDates,
         countEarnedOILBeforeDate: (dateStr: string) => {
-            const clampedDate = dateStr > '2027-12-31' ? '2027-12-31' : dateStr;
+            const clampedDate = dateStr > yearEnd ? yearEnd : dateStr;
             let c = 0;
             for (const ed of usableEarnDates) {
                 if (clampedDate > ed) c++;
