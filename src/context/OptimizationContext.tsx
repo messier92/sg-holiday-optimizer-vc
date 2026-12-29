@@ -68,6 +68,9 @@ interface OptimizationContextValue {
     publicHolidays: PublicHoliday[];
     holidaySourceLabel: string;
     activePresetCode: string | null;
+    activeCountryName: string;
+    activeCountryCode: string;
+    activePresetLabel: string;
     isCustomHolidays: boolean;
     selectHolidayPreset: (code: string) => void;
     setCustomHolidays: (
@@ -354,6 +357,24 @@ export function OptimizationProvider({ children }: { children: ReactNode }) {
         }
         return PUBLIC_HOLIDAYS_2027;
     }, [customHolidays, activePresetCode]);
+
+    const activePreset = activePresetCode ? PUBLIC_HOLIDAY_PRESETS[activePresetCode] : undefined;
+    const activePresetLabel = activePreset?.name ?? (customHolidays ? 'Custom CSV' : 'Singapore');
+    const activeCountryName = activePreset
+        ? activePreset.name.replace(/\s*\(.*?\)\s*$/, '').trim()
+        : customHolidays
+          ? 'Custom'
+          : 'Singapore';
+    const activeCountryCode = activePresetCode ? activePresetCode.split('_')[0] : '';
+
+    // Keep browser tab title synchronized with the selected country and year
+    useEffect(() => {
+        if (typeof document === 'undefined') return;
+        const yr = startDate.slice(0, 4) || '2027';
+        document.title = activePresetCode
+            ? `${activeCountryName} Holiday Optimizer ${yr}`
+            : `Holiday Optimizer ${yr}`;
+    }, [activePresetCode, activeCountryName, startDate]);
 
     const selectHolidayPreset = useCallback((code: string) => {
         const preset = PUBLIC_HOLIDAY_PRESETS[code];
@@ -666,6 +687,9 @@ export function OptimizationProvider({ children }: { children: ReactNode }) {
             publicHolidays,
             holidaySourceLabel,
             activePresetCode,
+            activeCountryName,
+            activeCountryCode,
+            activePresetLabel,
             isCustomHolidays: customHolidays !== null,
             selectHolidayPreset,
             setCustomHolidays,
@@ -711,6 +735,9 @@ export function OptimizationProvider({ children }: { children: ReactNode }) {
             publicHolidays,
             holidaySourceLabel,
             activePresetCode,
+            activeCountryName,
+            activeCountryCode,
+            activePresetLabel,
             customHolidays,
             selectHolidayPreset,
             setCustomHolidays,

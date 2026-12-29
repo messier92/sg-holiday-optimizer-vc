@@ -3,7 +3,17 @@ import { useOptimization, type AppRoute } from '@/context/OptimizationContext';
 import { ALGORITHM_METADATA } from '@/core';
 
 export function Header() {
-    const { currentRoute, navigate, selectedAlgorithmIds } = useOptimization();
+    const {
+        currentRoute,
+        navigate,
+        selectedAlgorithmIds,
+        startDate,
+        activeCountryCode
+    } = useOptimization();
+    const activeYear = startDate.slice(0, 4) || '2027';
+    const brandTitle = activeCountryCode
+        ? `${activeCountryCode} Holiday Optimizer ${activeYear}`
+        : `Holiday Optimizer ${activeYear}`;
 
     return (
         <header className="fixed top-0 left-0 right-0 z-50 bg-background/80 backdrop-blur-md border-b border-white/10">
@@ -17,7 +27,7 @@ export function Header() {
                         <Sparkles size={20} />
                     </div>
                     <span className="font-bold text-lg tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-indigo-600 to-purple-600 dark:from-indigo-400 dark:to-purple-400">
-                        SG Holiday Optimizer 2027
+                        {brandTitle}
                     </span>
                 </button>
 

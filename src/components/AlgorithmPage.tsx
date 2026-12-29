@@ -19,6 +19,8 @@ export function AlgorithmPage({ algorithmId }: { algorithmId: AlgorithmId }) {
         startDate,
         endDate,
         publicHolidays,
+        activePresetCode,
+        activeCountryName,
         duration,
         rules,
         selectedAlgorithms,
@@ -339,8 +341,9 @@ export function AlgorithmPage({ algorithmId }: { algorithmId: AlgorithmId }) {
                             No {meta.shortName} Optimization Run Yet
                         </h3>
                         <p className="text-xs text-muted-foreground max-w-md mx-auto">
-                            Click &ldquo;Run Optimization&rdquo; above to execute {meta.name} on the
-                            Singapore 2027 calendar using the shared ruleset.
+                            Click &ldquo;Run Optimization&rdquo; above to execute {meta.name} on the{' '}
+                            {activePresetCode ? `${activeCountryName} ` : ''}
+                            {activeYear} calendar using the shared ruleset.
                         </p>
                     </div>
                 </div>

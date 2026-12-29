@@ -78,7 +78,7 @@ export function validateAllocation(
         satisfied: holidayPTODates.length === 0,
         message:
             holidayPTODates.length === 0
-                ? 'No PTO allocated on Singapore public holidays.'
+                ? 'No PTO allocated on public holidays.'
                 : `PTO allocated on public holiday(s): ${holidayPTODates.join(', ')}.`
     });
 

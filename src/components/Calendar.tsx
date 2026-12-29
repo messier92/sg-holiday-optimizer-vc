@@ -471,7 +471,8 @@ export function Calendar() {
     const setSaturdayHolidayMode = (holidayDate: string, mode: SaturdayHolidayMode) => {
         setRules(prev => {
             const currentMode = prev.saturdayHolidays?.[holidayDate] ?? 'none';
-            const nextMode: SaturdayHolidayMode = currentMode === mode ? 'none' : mode;
+            const nextMode: SaturdayHolidayMode =
+                mode === 'none' ? 'none' : currentMode === mode ? 'none' : mode;
             return {
                 ...prev,
                 saturdayHolidays: {
@@ -1293,69 +1294,91 @@ export function Calendar() {
                             </div>
 
                             <div className="space-y-2.5">
-                                {saturdayResolution.saturdayHolidayItems.map(item => {
-                                    const isNextWorkDay = item.mode === 'next_working_day';
-                                    const isCreditOil = item.mode === 'credit_oil';
-                                    const nextWorkDow =
-                                        new Date(`${item.nextWorkingDay}T00:00:00Z`).getUTCDay() ===
+                                {saturdayResolution.saturdayHolidayItems.length === 0 ? (
+                                    <div className="p-3 rounded-lg bg-white/50 dark:bg-black/20 border border-dashed border-amber-500/30 text-xs text-muted-foreground text-center">
+                                        Not applicable — no Saturday public holidays in {year}.
+                                    </div>
+                                ) : (
+                                    saturdayResolution.saturdayHolidayItems.map(item => {
+                                        const isNextWorkDay = item.mode === 'next_working_day';
+                                        const isCreditOil = item.mode === 'credit_oil';
+                                        const isNotApplicable = item.mode === 'none';
+                                        const nextWorkDow =
+                                            new Date(`${item.nextWorkingDay}T00:00:00Z`).getUTCDay() ===
                                             1
-                                            ? 'Mon'
-                                            : 'Tue';
+                                                ? 'Mon'
+                                                : 'Tue';
 
-                                    return (
-                                        <div
-                                            key={item.date}
-                                            className="p-2.5 rounded-lg bg-white/60 dark:bg-black/25 border border-amber-500/25 space-y-1.5"
-                                        >
-                                            <div className="flex items-center justify-between gap-2">
-                                                <span className="text-xs font-bold text-foreground">
-                                                    {item.name}
-                                                </span>
-                                                <span className="text-[10px] font-semibold text-amber-700 dark:text-amber-300">
-                                                    Sat, {item.date}
-                                                </span>
-                                            </div>
-
-                                            <div className="space-y-1 text-[11px]">
-                                                <label className="flex items-start gap-2 cursor-pointer select-none">
-                                                    <input
-                                                        type="checkbox"
-                                                        checked={isNextWorkDay}
-                                                        onChange={() =>
-                                                            setSaturdayHolidayMode(
-                                                                item.date,
-                                                                'next_working_day'
-                                                            )
-                                                        }
-                                                        className="mt-0.5 rounded border-amber-400 text-amber-600 focus:ring-amber-500"
-                                                    />
-                                                    <span>
-                                                        Following work day ({nextWorkDow},{' '}
-                                                        <strong>{item.nextWorkingDay}</strong>)
+                                        return (
+                                            <div
+                                                key={item.date}
+                                                className="p-2.5 rounded-lg bg-white/60 dark:bg-black/25 border border-amber-500/25 space-y-1.5"
+                                            >
+                                                <div className="flex items-center justify-between gap-2">
+                                                    <span className="text-xs font-bold text-foreground">
+                                                        {item.name}
                                                     </span>
-                                                </label>
-
-                                                <label className="flex items-start gap-2 cursor-pointer select-none">
-                                                    <input
-                                                        type="checkbox"
-                                                        checked={isCreditOil}
-                                                        onChange={() =>
-                                                            setSaturdayHolidayMode(
-                                                                item.date,
-                                                                'credit_oil'
-                                                            )
-                                                        }
-                                                        className="mt-0.5 rounded border-amber-400 text-amber-600 focus:ring-amber-500"
-                                                    />
-                                                    <span>
-                                                        Credit as Off-in-Lieu (+1 pool day after{' '}
-                                                        <strong>{item.date}</strong>)
+                                                    <span className="text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+                                                        Sat, {item.date}
                                                     </span>
-                                                </label>
+                                                </div>
+
+                                                <div className="space-y-1 text-[11px]">
+                                                    <label className="flex items-start gap-2 cursor-pointer select-none">
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={isNextWorkDay}
+                                                            onChange={() =>
+                                                                setSaturdayHolidayMode(
+                                                                    item.date,
+                                                                    'next_working_day'
+                                                                )
+                                                            }
+                                                            className="mt-0.5 rounded border-amber-400 text-amber-600 focus:ring-amber-500"
+                                                        />
+                                                        <span>
+                                                            Following work day ({nextWorkDow},{' '}
+                                                            <strong>{item.nextWorkingDay}</strong>)
+                                                        </span>
+                                                    </label>
+
+                                                    <label className="flex items-start gap-2 cursor-pointer select-none">
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={isCreditOil}
+                                                            onChange={() =>
+                                                                setSaturdayHolidayMode(
+                                                                    item.date,
+                                                                    'credit_oil'
+                                                                )
+                                                            }
+                                                            className="mt-0.5 rounded border-amber-400 text-amber-600 focus:ring-amber-500"
+                                                        />
+                                                        <span>
+                                                            Credit as Off-in-Lieu (+1 pool day after{' '}
+                                                            <strong>{item.date}</strong>)
+                                                        </span>
+                                                    </label>
+
+                                                    <label className="flex items-start gap-2 cursor-pointer select-none text-muted-foreground">
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={isNotApplicable}
+                                                            onChange={() =>
+                                                                setSaturdayHolidayMode(
+                                                                    item.date,
+                                                                    'none'
+                                                                )
+                                                            }
+                                                            className="mt-0.5 rounded border-amber-400 text-amber-600 focus:ring-amber-500"
+                                                        />
+                                                        <span>Not applicable</span>
+                                                    </label>
+                                                </div>
                                             </div>
-                                        </div>
-                                    );
-                                })}
+                                        );
+                                    })
+                                )}
                             </div>
                         </div>
                     </div>

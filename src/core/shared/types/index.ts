@@ -391,7 +391,7 @@ export const ALGORITHM_METADATA: Record<
         isExactCapable: false,
         summary: 'Fast constructive heuristic that iteratively selects the highest-ranked PTO bridge or extension opportunity.',
         description:
-            'Generates candidate PTO opportunities around weekends and Singapore public holidays, evaluates marginal gains on existing breaks, and iteratively commits the best valid candidate according to the chosen ranking strategy. Heuristic only—does not guarantee global optimality.'
+            'Generates candidate PTO opportunities around weekends and public holidays, evaluates marginal gains on existing breaks, and iteratively commits the best valid candidate according to the chosen ranking strategy. Heuristic only—does not guarantee global optimality.'
     },
     genetic: {
         id: 'genetic',
