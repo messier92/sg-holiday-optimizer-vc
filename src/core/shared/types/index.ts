@@ -465,8 +465,8 @@ export function createDefaultRules(): SharedOptimizationRules {
                 minimize_consecutive_pto: { enabled: false, weight: 1.0 },
                 minimize_unused_pto: { enabled: false, weight: 1.0 },
                 maximize_total_days_off: { enabled: false, weight: 1.0 },
-                prefer_combining_ict_with_weekends: { enabled: true, weight: 1.0 },
-                prefer_combining_ict_with_holidays: { enabled: true, weight: 1.0 },
+                prefer_combining_ict_with_weekends: { enabled: false, weight: 1.0 },
+                prefer_combining_ict_with_holidays: { enabled: false, weight: 1.0 },
                 prefer_connecting_ict_with_pto: { enabled: false, weight: 1.0 },
                 avoid_concentrating_ict: { enabled: false, weight: 1.0 },
                 preserve_pto_for_non_ict: { enabled: false, weight: 1.0 }

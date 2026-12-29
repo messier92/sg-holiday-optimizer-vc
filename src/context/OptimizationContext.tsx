@@ -10,6 +10,7 @@ import {
 } from 'react';
 import {
     PUBLIC_HOLIDAYS_2027,
+    PUBLIC_HOLIDAY_PRESETS,
     computeSharedConfigSignature,
     createDefaultAlgorithmConfigs,
     createDefaultRules,
@@ -46,6 +47,7 @@ interface PersistedState {
     algorithmConfigs: AlgorithmConfigs;
     customHolidays?: PublicHoliday[];
     holidaySourceLabel?: string;
+    activePresetCode?: string | null;
 }
 
 interface OptimizationContextValue {
@@ -62,10 +64,12 @@ interface OptimizationContextValue {
     toggleManualPTODate: (dateStr: string) => void;
     clearManualPTODates: () => void;
 
-    // Public Holidays (Default SG 2027 or uploaded CSV)
+    // Public Holidays (Built-in JSON country presets or uploaded CSV)
     publicHolidays: PublicHoliday[];
     holidaySourceLabel: string;
+    activePresetCode: string | null;
     isCustomHolidays: boolean;
+    selectHolidayPreset: (code: string) => void;
     setCustomHolidays: (
         holidays: PublicHoliday[],
         label: string,
@@ -167,11 +171,30 @@ export function OptimizationProvider({ children }: { children: ReactNode }) {
             ? saved.customHolidays
             : null
     );
-    const [holidaySourceLabel, setHolidaySourceLabel] = useState<string>(() =>
-        Array.isArray(saved?.customHolidays) && saved.customHolidays.length > 0
-            ? saved.holidaySourceLabel || 'Uploaded CSV'
-            : DEFAULT_HOLIDAY_SOURCE_LABEL
-    );
+    const [activePresetCode, setActivePresetCode] = useState<string | null>(() => {
+        if (Array.isArray(saved?.customHolidays) && saved.customHolidays.length > 0) {
+            return null;
+        }
+        if (saved?.activePresetCode && PUBLIC_HOLIDAY_PRESETS[saved.activePresetCode]) {
+            return saved.activePresetCode;
+        }
+        return 'SG';
+    });
+    const [holidaySourceLabel, setHolidaySourceLabel] = useState<string>(() => {
+        if (Array.isArray(saved?.customHolidays) && saved.customHolidays.length > 0) {
+            return saved.holidaySourceLabel || 'Uploaded CSV';
+        }
+        const code =
+            saved?.activePresetCode && PUBLIC_HOLIDAY_PRESETS[saved.activePresetCode]
+                ? saved.activePresetCode
+                : 'SG';
+        const preset = PUBLIC_HOLIDAY_PRESETS[code];
+        return code === 'SG'
+            ? DEFAULT_HOLIDAY_SOURCE_LABEL
+            : preset
+              ? `${preset.name} ${preset.year} (${preset.holidays.length} holidays)`
+              : DEFAULT_HOLIDAY_SOURCE_LABEL;
+    });
 
     const [selectedAlgorithms, setSelectedAlgorithms] = useState<Record<AlgorithmId, boolean>>(
         () =>
@@ -273,7 +296,8 @@ export function OptimizationProvider({ children }: { children: ReactNode }) {
                 rules,
                 algorithmConfigs,
                 customHolidays: customHolidays ?? undefined,
-                holidaySourceLabel: customHolidays ? holidaySourceLabel : undefined
+                holidaySourceLabel: customHolidays ? holidaySourceLabel : undefined,
+                activePresetCode
             };
             window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
         } catch {
@@ -289,7 +313,8 @@ export function OptimizationProvider({ children }: { children: ReactNode }) {
         rules,
         algorithmConfigs,
         customHolidays,
-        holidaySourceLabel
+        holidaySourceLabel,
+        activePresetCode
     ]);
 
     // Clear manual PTO dates outside [startDate, endDate]
@@ -322,14 +347,32 @@ export function OptimizationProvider({ children }: { children: ReactNode }) {
         setDurationState(Math.max(0, safe));
     }, []);
 
-    const publicHolidays = useMemo<PublicHoliday[]>(
-        () => customHolidays ?? PUBLIC_HOLIDAYS_2027,
-        [customHolidays]
-    );
+    const publicHolidays = useMemo<PublicHoliday[]>(() => {
+        if (customHolidays) return customHolidays;
+        if (activePresetCode && PUBLIC_HOLIDAY_PRESETS[activePresetCode]) {
+            return PUBLIC_HOLIDAY_PRESETS[activePresetCode].holidays;
+        }
+        return PUBLIC_HOLIDAYS_2027;
+    }, [customHolidays, activePresetCode]);
+
+    const selectHolidayPreset = useCallback((code: string) => {
+        const preset = PUBLIC_HOLIDAY_PRESETS[code];
+        if (!preset) return;
+        setCustomHolidaysState(null);
+        setActivePresetCode(code);
+        setHolidaySourceLabel(
+            code === 'SG'
+                ? DEFAULT_HOLIDAY_SOURCE_LABEL
+                : `${preset.name} ${preset.year} (${preset.holidays.length} holidays)`
+        );
+        setStartDateState(`${preset.year}-01-01`);
+        setEndDateState(`${preset.year + 1}-01-02`);
+    }, []);
 
     const setCustomHolidays = useCallback(
         (holidays: PublicHoliday[], label: string, detectedYear?: number) => {
             setCustomHolidaysState(holidays);
+            setActivePresetCode(null);
             setHolidaySourceLabel(label || 'Uploaded CSV');
             if (detectedYear && Number.isFinite(detectedYear)) {
                 setStartDateState(`${detectedYear}-01-01`);
@@ -340,11 +383,8 @@ export function OptimizationProvider({ children }: { children: ReactNode }) {
     );
 
     const resetPublicHolidays = useCallback(() => {
-        setCustomHolidaysState(null);
-        setHolidaySourceLabel(DEFAULT_HOLIDAY_SOURCE_LABEL);
-        setStartDateState('2027-01-01');
-        setEndDateState('2028-01-02');
-    }, []);
+        selectHolidayPreset('SG');
+    }, [selectHolidayPreset]);
 
     const toggleManualPTODate = useCallback(
         (dateStr: string) => {
@@ -625,7 +665,9 @@ export function OptimizationProvider({ children }: { children: ReactNode }) {
             clearManualPTODates,
             publicHolidays,
             holidaySourceLabel,
+            activePresetCode,
             isCustomHolidays: customHolidays !== null,
+            selectHolidayPreset,
             setCustomHolidays,
             resetPublicHolidays,
             selectedAlgorithms,
@@ -668,7 +710,9 @@ export function OptimizationProvider({ children }: { children: ReactNode }) {
             clearManualPTODates,
             publicHolidays,
             holidaySourceLabel,
+            activePresetCode,
             customHolidays,
+            selectHolidayPreset,
             setCustomHolidays,
             resetPublicHolidays,
             selectedAlgorithms,

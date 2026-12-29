@@ -20,6 +20,7 @@ import { getMaximizePTO } from '@/lib/maxleavealgorithm';
 import {
     ALGORITHM_METADATA,
     PUBLIC_HOLIDAYS_2027,
+    PUBLIC_HOLIDAY_PRESETS,
     analyzeBreaks,
     buildCalendarDays,
     extractICTPeriods,
@@ -387,7 +388,9 @@ export function Calendar() {
         endDate,
         publicHolidays,
         holidaySourceLabel,
+        activePresetCode,
         isCustomHolidays,
+        selectHolidayPreset,
         setCustomHolidays,
         resetPublicHolidays,
         duration,
@@ -964,13 +967,13 @@ export function Calendar() {
                         )}
                     </div>
 
-                    {/* Public Holidays CSV Upload Bar */}
+                    {/* Public Holidays Preset & CSV Upload Bar */}
                     <div className="mb-6 p-4 rounded-2xl bg-white/60 dark:bg-black/25 border border-indigo-500/20 flex flex-col gap-3">
                         <div className="flex flex-wrap items-center justify-between gap-3">
                             <div className="space-y-0.5">
                                 <div className="flex flex-wrap items-center gap-2">
                                     <span className="text-sm font-bold text-foreground">
-                                        Public Holidays (.csv)
+                                        Public Holidays
                                     </span>
                                     <span
                                         className={cn(
@@ -984,13 +987,39 @@ export function Calendar() {
                                     </span>
                                 </div>
                                 <p className="text-[11px] text-muted-foreground">
-                                    Upload a custom <code className="px-1 py-0.5 rounded bg-neutral-200/70 dark:bg-white/10">.csv</code> file in format{' '}
+                                    Pick a built-in country preset or upload a <code className="px-1 py-0.5 rounded bg-neutral-200/70 dark:bg-white/10">.csv</code> file in format{' '}
                                     <code className="px-1 py-0.5 rounded bg-neutral-200/70 dark:bg-white/10">&quot;Holiday&quot;,&quot;Date&quot;</code>{' '}
                                     with dates in <strong>DD-MM-YYYY</strong> (parsed locally in your browser).
                                 </p>
                             </div>
 
                             <div className="flex flex-wrap items-center gap-2">
+                                <label htmlFor="holiday-preset-select" className="sr-only">
+                                    Country Holiday Preset
+                                </label>
+                                <select
+                                    id="holiday-preset-select"
+                                    value={activePresetCode ?? '__custom__'}
+                                    onChange={e => {
+                                        const code = e.target.value;
+                                        if (code === '__custom__') return;
+                                        setCsvErrors([]);
+                                        setCsvWarnings([]);
+                                        selectHolidayPreset(code);
+                                    }}
+                                    className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-zinc-900 border border-indigo-500/30 text-foreground focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                >
+                                    {Object.entries(PUBLIC_HOLIDAY_PRESETS).map(([code, preset]) => (
+                                        <option key={code} value={code}>
+                                            {preset.name} ({preset.year})
+                                        </option>
+                                    ))}
+                                    {isCustomHolidays && (
+                                        <option value="__custom__" disabled>
+                                            Custom CSV uploaded
+                                        </option>
+                                    )}
+                                </select>
                                 <input
                                     ref={csvInputRef}
                                     type="file"
@@ -1014,7 +1043,7 @@ export function Calendar() {
                                     <Download className="w-3.5 h-3.5" />
                                     Sample CSV
                                 </button>
-                                {isCustomHolidays && (
+                                {(isCustomHolidays || activePresetCode !== 'SG') && (
                                     <button
                                         type="button"
                                         onClick={() => {

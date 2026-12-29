@@ -61,9 +61,23 @@ export function AlgorithmPage({ algorithmId }: { algorithmId: AlgorithmId }) {
         return result.selectedICTDates;
     }, [result, stale]);
 
+    const SECONDARY_OBJECTIVE_LABELS: Record<string, string> = {
+        prefer_longer_breaks: 'prefer longer breaks',
+        prefer_more_frequent_breaks: 'prefer more frequent breaks',
+        prefer_evenly_distributed_breaks: 'prefer evenly distributed breaks',
+        minimize_consecutive_pto: 'minimize consecutive PTO',
+        minimize_unused_pto: 'minimize unused PTO',
+        maximize_total_days_off: 'maximize total days off',
+        prefer_combining_ict_with_weekends: 'prefer combining pre-scheduled absence with weekends',
+        prefer_combining_ict_with_holidays: 'prefer combining pre-scheduled absence with holidays',
+        prefer_connecting_ict_with_pto: 'prefer connecting pre-scheduled absence with PTO',
+        avoid_concentrating_ict: 'avoid concentrating pre-scheduled absences',
+        preserve_pto_for_non_ict: 'preserve PTO for non-blocked periods'
+    };
+
     const enabledSecondaries = Object.entries(rules.objectives.secondaries)
-        .filter(([, cfg]) => cfg.enabled)
-        .map(([k, cfg]) => `${k.replace(/_/g, ' ')} (w=${cfg.weight})`);
+        .filter(([k, cfg]) => cfg.enabled && (rules.ict.enabled || !k.includes('ict')))
+        .map(([k, cfg]) => `${SECONDARY_OBJECTIVE_LABELS[k] ?? k.replace(/_/g, ' ')} (w=${cfg.weight})`);
 
     return (
         <div className="pt-24 pb-20 container mx-auto px-6 space-y-8">

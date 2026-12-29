@@ -1,3 +1,4 @@
+import publicHolidaysJson from '../../../data/publicHolidays.json' with { type: 'json' };
 import type {
     BreakCategoryCounts,
     BreakCategoryName,
@@ -15,25 +16,25 @@ import type {
     SharedOptimizationRules
 } from '../types/index.ts';
 
+export interface PublicHolidayPreset {
+    name: string;
+    year: number;
+    holidays: PublicHoliday[];
+}
+
 /**
- * Single canonical source of Singapore 2027 Public Holidays used across
- * the Calendar UI and all five optimization algorithms.
+ * Country/region public holiday presets loaded from src/data/publicHolidays.json.
+ * Add more entries (e.g. "US", "GB", "MY", "JP") to that JSON file to extend built-in holidays.
  */
-export const PUBLIC_HOLIDAYS_2027: PublicHoliday[] = [
-    { date: '2027-01-01', name: "New Year's Day" },
-    { date: '2027-02-06', name: 'Chinese New Year (Day 1)' },
-    { date: '2027-02-07', name: 'Chinese New Year (Day 2)' },
-    { date: '2027-02-08', name: 'Chinese New Year Holiday off-in-lieu' },
-    { date: '2027-03-10', name: 'Hari Raya Puasa' },
-    { date: '2027-03-26', name: 'Good Friday' },
-    { date: '2027-05-01', name: 'Labour Day' },
-    { date: '2027-05-17', name: 'Hari Raya Haji' },
-    { date: '2027-05-20', name: 'Vesak Day' },
-    { date: '2027-08-09', name: 'National Day' },
-    { date: '2027-10-28', name: 'Deepavali' },
-    { date: '2027-12-25', name: 'Christmas' },
-    { date: '2028-01-01', name: "New Year's Day (2028)" }
-];
+export const PUBLIC_HOLIDAY_PRESETS: Record<string, PublicHolidayPreset> =
+    publicHolidaysJson as Record<string, PublicHolidayPreset>;
+
+/**
+ * Single canonical source of Singapore 2027 Public Holidays loaded from
+ * src/data/publicHolidays.json and used across the Calendar UI and all five optimization algorithms.
+ */
+export const PUBLIC_HOLIDAYS_2027: PublicHoliday[] =
+    PUBLIC_HOLIDAY_PRESETS.SG?.holidays ?? [];
 
 export function parseDateYMD(dateStr: string): { year: number; month: number; day: number } {
     const parts = dateStr.split('-');
