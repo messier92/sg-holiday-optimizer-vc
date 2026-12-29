@@ -60,11 +60,11 @@ export function OptimizationRulesPanel() {
         setIctWarning(null);
         if (!newICTStart || !newICTEnd) return;
         if (newICTStart > newICTEnd) {
-            setIctWarning('ICT period Start Date must be on or before End Date.');
+            setIctWarning('Absence Start Date must be on or before End Date.');
             return;
         }
         if (newICTStart < startDate || newICTEnd > endDate) {
-            setIctWarning(`ICT period [${newICTStart} to ${newICTEnd}] must fall within [${startDate} to ${endDate}].`);
+            setIctWarning(`Absence period [${newICTStart} to ${newICTEnd}] must fall within [${startDate} to ${endDate}].`);
             return;
         }
         const overlappingFixed = ictRules.fixedICTPeriods.find(
@@ -72,7 +72,7 @@ export function OptimizationRulesPanel() {
         );
         if (overlappingFixed) {
             setIctWarning(
-                `Conflict: ICT period [${newICTStart} to ${newICTEnd}] overlaps existing ICT period [${overlappingFixed.startDate} to ${overlappingFixed.endDate}].`
+                `Conflict: Absence period [${newICTStart} to ${newICTEnd}] overlaps existing period [${overlappingFixed.startDate} to ${overlappingFixed.endDate}].`
             );
             return;
         }
@@ -81,7 +81,7 @@ export function OptimizationRulesPanel() {
         );
         if (overlappingReq) {
             setIctWarning(
-                `Conflict: ICT period [${newICTStart} to ${newICTEnd}] overlaps Required PTO range [${overlappingReq.startDate} to ${overlappingReq.endDate}].`
+                `Conflict: Absence period [${newICTStart} to ${newICTEnd}] overlaps Required PTO range [${overlappingReq.startDate} to ${overlappingReq.endDate}].`
             );
             return;
         }
@@ -90,7 +90,7 @@ export function OptimizationRulesPanel() {
         );
         if (overlappingPro) {
             setIctWarning(
-                `Conflict: ICT period [${newICTStart} to ${newICTEnd}] overlaps Prohibited range [${overlappingPro.startDate} to ${overlappingPro.endDate}].`
+                `Conflict: Absence period [${newICTStart} to ${newICTEnd}] overlaps Prohibited range [${overlappingPro.startDate} to ${overlappingPro.endDate}].`
             );
             return;
         }
@@ -129,7 +129,7 @@ export function OptimizationRulesPanel() {
     const handleSaveEditICTPeriod = (id: string) => {
         setIctWarning(null);
         if (!editICTStart || !editICTEnd || editICTStart > editICTEnd) {
-            setIctWarning('Edited ICT period Start Date must be on or before End Date.');
+            setIctWarning('Edited absence Start Date must be on or before End Date.');
             return;
         }
         setRules(prev => {
@@ -521,7 +521,7 @@ export function OptimizationRulesPanel() {
                 </div>
             </div>
 
-            {/* Singapore NS In-Camp Training (ICT) Configuration Section */}
+            {/* Pre-Scheduled Absence / Blocked Travel (No PTO) Configuration Section */}
             <div className="p-5 md:p-6 rounded-2xl bg-gradient-to-br from-cyan-500/10 via-sky-500/5 to-transparent border-2 border-cyan-500/30 shadow-md space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-start gap-3">
@@ -531,14 +531,14 @@ export function OptimizationRulesPanel() {
                         <div>
                             <div className="flex flex-wrap items-center gap-2">
                                 <h3 className="text-sm md:text-base font-extrabold text-cyan-800 dark:text-cyan-300 uppercase tracking-wider">
-                                    Singapore NS In-Camp Training (ICT) Allocation
+                                    Pre-Scheduled Absence / Blocked Travel (No PTO)
                                 </h3>
                                 <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-cyan-500/20 text-cyan-800 dark:text-cyan-200 border border-cyan-500/30">
-                                    Separate Quota • Calendar Days
+                                    Separate • Calendar Days
                                 </span>
                             </div>
                             <p className="text-xs text-muted-foreground mt-0.5">
-                                ICT periods count as time away from work and contribute to continuous breaks without consuming annual PTO.
+                                Add non-PTO absences (e.g. conferences, reservist training, jury duty, or company shutdowns). They count as time away from work and connect with breaks without consuming annual PTO.
                             </p>
                         </div>
                     </div>
@@ -558,25 +558,25 @@ export function OptimizationRulesPanel() {
                             }
                             className="rounded text-cyan-600 focus:ring-cyan-500"
                         />
-                        <span>Enable ICT allocation</span>
+                        <span>Enable pre-scheduled absences</span>
                     </label>
                 </div>
 
                 {ictRules.enabled && (
                     <div className="pt-3 border-t border-cyan-500/20 space-y-4 text-xs">
-                        {/* Manually Specified Fixed ICT Date Ranges */}
+                        {/* Manually Specified Fixed Absence Date Ranges */}
                         <div className="p-4 rounded-xl bg-white/75 dark:bg-black/30 border border-cyan-500/30 space-y-3">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                                 <div>
                                     <h5 className="font-bold text-cyan-800 dark:text-cyan-200">
-                                        Manually Specified ICT Periods
+                                        Pre-Scheduled Absence Periods
                                     </h5>
                                     <p className="text-[11px] text-muted-foreground">
-                                        Add as many ICT recall date ranges as needed. Weekends and public holidays within each range count towards ICT calendar days without consuming PTO.
+                                        Add as many date ranges as needed. Weekends and public holidays within each range count as calendar days without consuming PTO.
                                     </p>
                                 </div>
                                 <span className="text-xs font-semibold text-cyan-700 dark:text-cyan-300">
-                                    Total ICT: {fixedICTDaysConsumed} calendar days ({ictRules.fixedICTPeriods.length} period(s))
+                                    Total: {fixedICTDaysConsumed} calendar days ({ictRules.fixedICTPeriods.length} period(s))
                                 </span>
                             </div>
 
@@ -590,7 +590,7 @@ export function OptimizationRulesPanel() {
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
                                 <div>
                                     <span className="block text-[11px] text-muted-foreground mb-1">
-                                        ICT Start Date
+                                        Start Date
                                     </span>
                                     <input
                                         type="date"
@@ -603,7 +603,7 @@ export function OptimizationRulesPanel() {
                                 </div>
                                 <div>
                                     <span className="block text-[11px] text-muted-foreground mb-1">
-                                        ICT End Date
+                                        End Date
                                         {newICTStart &&
                                             newICTEnd &&
                                             newICTStart <= newICTEnd &&
@@ -621,7 +621,7 @@ export function OptimizationRulesPanel() {
                                 <div className="flex gap-2">
                                     <input
                                         type="text"
-                                        placeholder="Label (e.g. High Key ICT)"
+                                        placeholder="Label (e.g. Work Trip, Reservist, Jury Duty)"
                                         value={newICTLabel}
                                         onChange={e => setNewICTLabel(e.target.value)}
                                         className="flex-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-black/40 border border-neutral-300 dark:border-white/20 text-xs"
@@ -631,7 +631,7 @@ export function OptimizationRulesPanel() {
                                         onClick={handleAddFixedICTPeriod}
                                         className="px-3 py-1.5 rounded-lg bg-cyan-600 text-white text-xs font-bold hover:bg-cyan-500 inline-flex items-center gap-1 shrink-0"
                                     >
-                                        <Plus className="w-3.5 h-3.5" /> Add ICT
+                                        <Plus className="w-3.5 h-3.5" /> Add Period
                                     </button>
                                 </div>
                             </div>
@@ -702,7 +702,7 @@ export function OptimizationRulesPanel() {
                                                     <>
                                                         <div className="flex items-center gap-2">
                                                             <span className="font-bold text-cyan-800 dark:text-cyan-200">
-                                                                ICT {idx + 1}:
+                                                                Absence {idx + 1}:
                                                             </span>
                                                             <span className="font-medium">
                                                                 {p.startDate} → {p.endDate}
@@ -722,7 +722,7 @@ export function OptimizationRulesPanel() {
                                                                     setEditICTLabel(p.label ?? '');
                                                                 }}
                                                                 className="text-cyan-700 dark:text-cyan-300 hover:underline inline-flex items-center gap-1"
-                                                                title="Edit ICT period"
+                                                                title="Edit absence period"
                                                             >
                                                                 <Edit2 className="w-3.5 h-3.5" />
                                                             </button>
@@ -741,7 +741,7 @@ export function OptimizationRulesPanel() {
                                                                     }))
                                                                 }
                                                                 className="text-red-500 hover:text-red-400"
-                                                                title="Remove ICT period"
+                                                                title="Remove absence period"
                                                             >
                                                                 <Trash2 className="w-3.5 h-3.5" />
                                                             </button>

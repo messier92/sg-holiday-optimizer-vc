@@ -314,7 +314,7 @@ export function validateAllocation(
                 : `Break category count violation(s): ${categoryViolations.join(', ')}.`
     });
 
-    // 14. ICT Constraints (when ICT is enabled or ICT dates are present)
+    // 14. Pre-Scheduled Absence Constraints (when enabled or dates are present)
     const ict = rules.ict;
     if (ict?.enabled || ictSet.size > 0) {
         if (!ict?.enabled) {
@@ -322,7 +322,7 @@ export function validateAllocation(
                 code: 'ICT_ENABLED_STATE',
                 severity: 'hard',
                 satisfied: ictSet.size === 0,
-                message: 'ICT dates allocated while ICT is disabled.'
+                message: 'Pre-scheduled absence dates allocated while feature is disabled.'
             });
         } else {
             const availableICT = Math.max(0, ict.annualICTQuota - ict.reserveICTDays);
@@ -337,11 +337,11 @@ export function validateAllocation(
                 severity: 'hard',
                 satisfied: ictQuotaValid,
                 message: ictQuotaValid
-                    ? `ICT consumed (${ictSet.size} calendar days) satisfies quota [min: ${ict.minICTDaysToAllocate}, max: ${availableICT}, unused allowed: ${ict.allowUnusedICTQuota}].`
-                    : `ICT consumed (${ictSet.size} calendar days) violates quota [min: ${ict.minICTDaysToAllocate}, max: ${availableICT}, unused allowed: ${ict.allowUnusedICTQuota}].`
+                    ? `Pre-scheduled absences (${ictSet.size} calendar days) satisfy configured bounds [min: ${ict.minICTDaysToAllocate}, max: ${availableICT}].`
+                    : `Pre-scheduled absences (${ictSet.size} calendar days) violate configured bounds [min: ${ict.minICTDaysToAllocate}, max: ${availableICT}].`
             });
 
-            // Non-overlap between ICT, PTO, and prohibited ranges, plus fixed ICT coverage
+            // Non-overlap between pre-scheduled absences, PTO, and prohibited ranges, plus fixed period coverage
             const ictOverlapErrors: string[] = [];
             for (const dStr of ictSet) {
                 if (!dayMap.has(dStr)) {
@@ -362,30 +362,30 @@ export function validateAllocation(
             for (let i = 0; i < sortedFixed.length; i++) {
                 const fp = sortedFixed[i];
                 if (!fp.startDate || !fp.endDate || fp.startDate > fp.endDate) {
-                    ictOverlapErrors.push(`Fixed ICT [${fp.startDate}..${fp.endDate}] invalid`);
+                    ictOverlapErrors.push(`Absence period [${fp.startDate}..${fp.endDate}] invalid`);
                     continue;
                 }
                 if (fp.startDate < startDate || fp.endDate > endDate) {
                     ictOverlapErrors.push(
-                        `Fixed ICT [${fp.startDate}..${fp.endDate}] outside [${startDate}..${endDate}]`
+                        `Absence period [${fp.startDate}..${fp.endDate}] outside [${startDate}..${endDate}]`
                     );
                     continue;
                 }
                 if (i > 0 && fp.startDate <= sortedFixed[i - 1].endDate) {
                     ictOverlapErrors.push(
-                        `Fixed ICT periods [${sortedFixed[i - 1].startDate}..${sortedFixed[i - 1].endDate}] and [${fp.startDate}..${fp.endDate}] overlap`
+                        `Absence periods [${sortedFixed[i - 1].startDate}..${sortedFixed[i - 1].endDate}] and [${fp.startDate}..${fp.endDate}] overlap`
                     );
                 } else if (i > 0) {
                     const fGap = diffCalendarDays(sortedFixed[i - 1].endDate, fp.startDate) - 1;
                     if (fGap < Math.max(1, ict.minCalendarDaysBetweenICTPeriods)) {
                         ictOverlapErrors.push(
-                            `Fixed ICT spacing ${fGap}d < min ${ict.minCalendarDaysBetweenICTPeriods}d`
+                            `Absence period spacing ${fGap}d < min ${ict.minCalendarDaysBetweenICTPeriods}d`
                         );
                     }
                 }
                 for (const d of days) {
                     if (d.date >= fp.startDate && d.date <= fp.endDate && !ictSet.has(d.date)) {
-                        ictOverlapErrors.push(`Missing fixed ICT date ${d.date}`);
+                        ictOverlapErrors.push(`Missing pre-scheduled absence date ${d.date}`);
                     }
                 }
             }
@@ -396,21 +396,21 @@ export function validateAllocation(
                 satisfied: ictOverlapErrors.length === 0,
                 message:
                     ictOverlapErrors.length === 0
-                        ? 'ICT dates do not overlap with PTO or prohibited dates, and all fixed ICT periods are respected.'
-                        : `ICT conflict/fixed period violation(s): ${ictOverlapErrors.slice(0, 5).join('; ')}.`
+                        ? 'Pre-scheduled absence dates do not overlap with PTO or prohibited dates, and all fixed periods are respected.'
+                        : `Pre-scheduled absence violation(s): ${ictOverlapErrors.slice(0, 5).join('; ')}.`
             });
 
-            // ICT period duration, count, and spacing bounds
+            // Period duration, count, and spacing bounds
             const ictPeriods = extractICTPeriods(days, ictSet, ict.fixedICTPeriods);
             const periodErrors: string[] = [];
             if (ictPeriods.length < ict.minNumberOfICTPeriods) {
                 periodErrors.push(
-                    `ICT period count (${ictPeriods.length}) < min (${ict.minNumberOfICTPeriods})`
+                    `Absence period count (${ictPeriods.length}) < min (${ict.minNumberOfICTPeriods})`
                 );
             }
             if (!ict.allowMultipleICTPeriods && ictPeriods.length > 1) {
                 periodErrors.push(
-                    `Multiple ICT periods disabled, but ${ictPeriods.length} periods allocated`
+                    `Multiple absence periods disabled, but ${ictPeriods.length} periods allocated`
                 );
             }
             if (
@@ -418,19 +418,19 @@ export function validateAllocation(
                 ictPeriods.length > ict.maxNumberOfICTPeriods
             ) {
                 periodErrors.push(
-                    `ICT period count (${ictPeriods.length}) > max (${ict.maxNumberOfICTPeriods})`
+                    `Absence period count (${ictPeriods.length}) > max (${ict.maxNumberOfICTPeriods})`
                 );
             }
             const minPLen = Math.max(1, ict.minPeriodDuration);
             for (const p of ictPeriods) {
                 if (p.duration < minPLen) {
                     periodErrors.push(
-                        `ICT period [${p.startDate}..${p.endDate}] (${p.duration}d) < min duration (${minPLen}d)`
+                        `Absence period [${p.startDate}..${p.endDate}] (${p.duration}d) < min duration (${minPLen}d)`
                     );
                 }
                 if (ict.maxPeriodDuration !== null && p.duration > ict.maxPeriodDuration) {
                     periodErrors.push(
-                        `ICT period [${p.startDate}..${p.endDate}] (${p.duration}d) > max duration (${ict.maxPeriodDuration}d)`
+                        `Absence period [${p.startDate}..${p.endDate}] (${p.duration}d) > max duration (${ict.maxPeriodDuration}d)`
                     );
                 }
             }
@@ -439,7 +439,7 @@ export function validateAllocation(
                 const gap = ictPeriods[i + 1].startIndex - ictPeriods[i].endIndex - 1;
                 if (gap < minICTSpacing) {
                     periodErrors.push(
-                        `ICT spacing between [${ictPeriods[i].startDate}..${ictPeriods[i].endDate}] and [${ictPeriods[i + 1].startDate}..${ictPeriods[i + 1].endDate}] (${gap}d) < min (${minICTSpacing}d)`
+                        `Spacing between absence periods [${ictPeriods[i].startDate}..${ictPeriods[i].endDate}] and [${ictPeriods[i + 1].startDate}..${ictPeriods[i + 1].endDate}] (${gap}d) < min (${minICTSpacing}d)`
                     );
                 }
             }
@@ -450,8 +450,8 @@ export function validateAllocation(
                 satisfied: periodErrors.length === 0,
                 message:
                     periodErrors.length === 0
-                        ? `All ${ictPeriods.length} ICT period(s) satisfy duration, count, and spacing bounds.`
-                        : `ICT period constraint violation(s): ${periodErrors.join('; ')}.`
+                        ? `All ${ictPeriods.length} pre-scheduled absence period(s) satisfy duration, count, and spacing bounds.`
+                        : `Pre-scheduled absence constraint violation(s): ${periodErrors.join('; ')}.`
             });
         }
     }

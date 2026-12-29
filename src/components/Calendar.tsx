@@ -132,7 +132,7 @@ export function SingaporeCalendarGrid({
                 </span>
                 <span>
                     <span className="inline-block mr-1.5 w-3 h-3 rounded-full bg-cyan-500 align-middle"></span>
-                    ICT (In-Camp Training)
+                    Pre-Scheduled Absence (No PTO)
                 </span>
                 <span>
                     <span className="inline-block mr-1.5 w-3 h-3 rounded-full ring-2 ring-amber-400 bg-amber-400/20 align-middle"></span>
@@ -144,21 +144,21 @@ export function SingaporeCalendarGrid({
                 <div className="mb-6 p-3.5 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 text-xs flex flex-wrap items-center justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-2">
                         <span className="font-bold text-cyan-800 dark:text-cyan-200 uppercase tracking-wider">
-                            Active ICT Allocation:
+                            Pre-Scheduled Absences:
                         </span>
                         {ictPeriods.map(p => (
                             <span
                                 key={p.periodNumber}
                                 className="px-2.5 py-1 rounded-lg bg-cyan-600 text-white font-semibold shadow-sm"
                             >
-                                ICT {p.periodNumber}: {p.startDate} → {p.endDate} ({p.duration}d)
+                                Absence {p.periodNumber}: {p.startDate} → {p.endDate} ({p.duration}d)
                             </span>
                         ))}
                     </div>
                     <div className="font-semibold text-cyan-800 dark:text-cyan-200">
-                        Total ICT Consumed: {ictDates.length} calendar days
+                        Total Blocked (No PTO): {ictDates.length} calendar days
                         {availableICTQuota !== undefined &&
-                            ` • Remaining ICT Allowance: ${Math.max(0, availableICTQuota - ictDates.length)} calendar days`}
+                            ` • Remaining Quota: ${Math.max(0, availableICTQuota - ictDates.length)} calendar days`}
                     </div>
                 </div>
             )}
@@ -257,8 +257,8 @@ export function SingaporeCalendarGrid({
                                             title={
                                                 isICT
                                                     ? holiday
-                                                        ? `NS ICT (In-Camp Training • ${holiday.name})`
-                                                        : 'NS ICT (In-Camp Training)'
+                                                        ? `Pre-Scheduled Absence (${holiday.name})`
+                                                        : 'Pre-Scheduled Absence / Blocked Travel (No PTO)'
                                                     : holiday?.name ??
                                                       (isOffInLieu
                                                           ? oilLabel
@@ -275,8 +275,8 @@ export function SingaporeCalendarGrid({
                                                     <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs bg-gray-900 text-white rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-50 pointer-events-none">
                                                         {isICT
                                                             ? holiday
-                                                                ? `NS ICT (${holiday.name})`
-                                                                : 'NS ICT (In-Camp Training)'
+                                                                ? `Pre-Scheduled Absence (${holiday.name})`
+                                                                : 'Pre-Scheduled Absence (No PTO)'
                                                             : holiday
                                                               ? holiday.name
                                                               : isOffInLieu

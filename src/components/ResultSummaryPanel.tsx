@@ -284,16 +284,13 @@ export function ResultSummaryPanel({
 
                 <div className="p-3.5 rounded-xl bg-white/60 dark:bg-black/25 border border-white/15">
                     <span className="text-[11px] text-muted-foreground block">
-                        ICT Consumed / Quota
+                        Pre-Scheduled Absences
                     </span>
                     <span className="text-2xl font-bold text-cyan-600 dark:text-cyan-400">
-                        {result.totalICTConsumed}{' '}
-                        <span className="text-sm font-normal text-muted-foreground">
-                            / {result.availableICTAllowance}
-                        </span>
+                        {result.totalICTConsumed}
                     </span>
                     <span className="text-[10px] text-muted-foreground block">
-                        {result.remainingICTAllowance} remaining • {result.numberOfICTPeriods} ICT period(s)
+                        {result.numberOfICTPeriods} period(s) • No PTO used
                     </span>
                 </div>
 
@@ -331,13 +328,13 @@ export function ResultSummaryPanel({
 
                 <div className="p-3.5 rounded-xl bg-white/60 dark:bg-black/25 border border-white/15">
                     <span className="text-[11px] text-muted-foreground block">
-                        PTO Efficiency & ICT Util
+                        PTO Efficiency
                     </span>
                     <span className="text-2xl font-bold text-pink-600 dark:text-pink-400">
                         {result.ptoEfficiency.toFixed(2)}x
                     </span>
                     <span className="text-[10px] text-muted-foreground block">
-                        ICT utilization: {result.ictUtilization.toFixed(1)}%
+                        Days off per PTO day
                     </span>
                 </div>
             </div>
@@ -389,26 +386,26 @@ export function ResultSummaryPanel({
                 )}
             </div>
 
-            {/* Separate ICT Allocation Table */}
+            {/* Separate Pre-Scheduled Absence Table */}
             {(result.ictEnabled || result.ictPeriods.length > 0) && (
                 <div className="p-4 rounded-2xl bg-cyan-500/5 border border-cyan-500/25 space-y-3 overflow-x-auto">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         <h4 className="text-xs font-bold uppercase tracking-wider text-cyan-800 dark:text-cyan-300">
-                            ICT Allocation Table ({result.numberOfICTPeriods} period(s) • {result.totalICTConsumed} / {result.availableICTAllowance} calendar days consumed)
+                            Pre-Scheduled Absences ({result.numberOfICTPeriods} period(s) • {result.totalICTConsumed} calendar days)
                         </h4>
                         <span className="text-xs text-muted-foreground">
-                            Remaining ICT Quota: {result.remainingICTAllowance} calendar days
+                            Does not consume PTO allowance
                         </span>
                     </div>
                     {result.ictPeriods.length === 0 ? (
                         <p className="text-xs text-muted-foreground">
-                            0 ICT periods allocated for this solution.
+                            0 pre-scheduled absence periods allocated.
                         </p>
                     ) : (
                         <table className="w-full text-left border-collapse text-xs">
                             <thead>
                                 <tr className="border-b border-cyan-500/20 text-muted-foreground">
-                                    <th className="py-2 px-3 font-semibold">ICT Period</th>
+                                    <th className="py-2 px-3 font-semibold">Period</th>
                                     <th className="py-2 px-3 font-semibold">Start Date</th>
                                     <th className="py-2 px-3 font-semibold">End Date</th>
                                     <th className="py-2 px-3 font-semibold text-right">
@@ -423,7 +420,7 @@ export function ResultSummaryPanel({
                                         className="hover:bg-cyan-500/5 transition-colors"
                                     >
                                         <td className="py-2 px-3 font-bold text-cyan-700 dark:text-cyan-300">
-                                            ICT {p.periodNumber}
+                                            Absence {p.periodNumber}
                                             {p.label ? ` (${p.label})` : p.isFixed ? ' (Fixed)' : ''}
                                         </td>
                                         <td className="py-2 px-3 font-medium">{p.startDate}</td>
@@ -439,14 +436,14 @@ export function ResultSummaryPanel({
                 </div>
             )}
 
-            {/* Continuous Break Summary Table (reconciling PTO, ICT, Weekends, and Public Holidays) */}
+            {/* Continuous Break Summary Table (reconciling PTO, Pre-Scheduled Absence, Weekends, and Public Holidays) */}
             <div className="p-4 rounded-2xl bg-white/50 dark:bg-black/20 border border-white/15 space-y-3 overflow-x-auto">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                     Continuous Break Summary ({result.breaks.length} break block(s))
                 </h4>
                 {result.breaks.length === 0 ? (
                     <p className="text-xs text-muted-foreground">
-                        No qualifying, PTO-enhanced, or ICT breaks in this allocation.
+                        No qualifying, PTO-enhanced, or pre-scheduled absence breaks in this allocation.
                     </p>
                 ) : (
                     <table className="w-full text-left border-collapse text-xs">
@@ -461,7 +458,7 @@ export function ResultSummaryPanel({
                                     PTO Days Used
                                 </th>
                                 <th className="py-2 px-3 font-semibold text-right">
-                                    ICT Days Used
+                                    Blocked (No PTO)
                                 </th>
                                 <th className="py-2 px-3 font-semibold text-right">
                                     Weekend Days

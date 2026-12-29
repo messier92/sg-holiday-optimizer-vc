@@ -257,32 +257,21 @@ export function ComparisonPage() {
                                     })}
                                 </tr>
                                 <tr>
-                                    <td className="py-2.5 px-4 font-semibold">ICT consumed</td>
+                                    <td className="py-2.5 px-4 font-semibold">Pre-scheduled absence days</td>
                                     {selectedAlgorithmIds.map(id => {
                                         const r = !isResultStale(id) ? results[id] : undefined;
                                         return (
                                             <td key={id} className="py-2.5 px-4 text-cyan-600 dark:text-cyan-400 font-semibold">
                                                 {r
-                                                    ? `${r.totalICTConsumed} / ${r.availableICTAllowance} cal days`
+                                                    ? `${r.totalICTConsumed} cal days`
                                                     : '—'}
                                             </td>
                                         );
                                     })}
                                 </tr>
                                 <tr>
-                                    <td className="py-2.5 px-4 font-semibold">Remaining ICT</td>
-                                    {selectedAlgorithmIds.map(id => {
-                                        const r = !isResultStale(id) ? results[id] : undefined;
-                                        return (
-                                            <td key={id} className="py-2.5 px-4">
-                                                {r ? `${r.remainingICTAllowance} cal days` : '—'}
-                                            </td>
-                                        );
-                                    })}
-                                </tr>
-                                <tr>
                                     <td className="py-2.5 px-4 font-semibold">
-                                        Number of ICT periods
+                                        Pre-scheduled absence periods
                                     </td>
                                     {selectedAlgorithmIds.map(id => {
                                         const r = !isResultStale(id) ? results[id] : undefined;
@@ -356,17 +345,6 @@ export function ComparisonPage() {
                                         return (
                                             <td key={id} className="py-2.5 px-4 font-semibold">
                                                 {r ? `${r.ptoEfficiency.toFixed(2)}x` : '—'}
-                                            </td>
-                                        );
-                                    })}
-                                </tr>
-                                <tr>
-                                    <td className="py-2.5 px-4 font-semibold">ICT utilization</td>
-                                    {selectedAlgorithmIds.map(id => {
-                                        const r = !isResultStale(id) ? results[id] : undefined;
-                                        return (
-                                            <td key={id} className="py-2.5 px-4 font-semibold text-cyan-600 dark:text-cyan-400">
-                                                {r ? `${r.ictUtilization.toFixed(1)}%` : '—'}
                                             </td>
                                         );
                                     })}
