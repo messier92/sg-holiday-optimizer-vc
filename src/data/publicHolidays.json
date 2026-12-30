@@ -3,282 +3,58 @@
     "name": "Singapore",
     "year": 2027,
     "holidays": [
-      { "date": "2027-01-01", "name": "New Year's Day" },
-      { "date": "2027-02-06", "name": "Chinese New Year (Day 1)" },
-      { "date": "2027-02-07", "name": "Chinese New Year (Day 2)" },
-      { "date": "2027-02-08", "name": "Chinese New Year Holiday off-in-lieu" },
-      { "date": "2027-03-10", "name": "Hari Raya Puasa" },
-      { "date": "2027-03-26", "name": "Good Friday" },
-      { "date": "2027-05-01", "name": "Labour Day" },
-      { "date": "2027-05-17", "name": "Hari Raya Haji" },
-      { "date": "2027-05-20", "name": "Vesak Day" },
-      { "date": "2027-08-09", "name": "National Day" },
-      { "date": "2027-10-28", "name": "Deepavali" },
-      { "date": "2027-12-25", "name": "Christmas" },
-      { "date": "2028-01-01", "name": "New Year's Day (2028)" }
-    ]
-  },
-  "MY": {
-    "name": "Malaysia (Federal)",
-    "year": 2027,
-    "holidays": [
-      { "date": "2027-02-06", "name": "Chinese New Year's Day" },
-      { "date": "2027-02-07", "name": "Second Day of Chinese New Year (except Kelantan & Terengganu)" },
-      { "date": "2027-03-10", "name": "Hari Raya Puasa (Tentative)" },
-      { "date": "2027-03-11", "name": "Hari Raya Puasa Day 2 (Tentative)" },
-      { "date": "2027-05-01", "name": "Labour Day" },
-      { "date": "2027-05-17", "name": "Hari Raya Haji (Tentative)" },
-      { "date": "2027-05-20", "name": "Wesak Day" },
-      { "date": "2027-06-06", "name": "Awal Muharram (Tentative)" },
-      { "date": "2027-06-07", "name": "Yang di-Pertuan Agong's Birthday" },
-      { "date": "2027-08-15", "name": "Prophet Muhammad's Birthday (Tentative)" },
-      { "date": "2027-08-31", "name": "Malaysia's National Day" },
-      { "date": "2027-09-16", "name": "Malaysia Day" },
-      { "date": "2027-10-28", "name": "Deepavali (except Sarawak)" },
-      { "date": "2027-12-25", "name": "Christmas Day" }
-    ]
-  },
-  "ID": {
-    "name": "Indonesia (National)",
-    "year": 2027,
-    "holidays": [
-      { "date": "2027-01-01", "name": "New Year's Day" },
-      { "date": "2027-01-05", "name": "Isra Mi'raj of the Prophet Muhammad (Tentative)" },
-      { "date": "2027-02-06", "name": "Chinese New Year's Day" },
-      { "date": "2027-03-08", "name": "Bali's Day of Silence (Nyepi)" },
-      { "date": "2027-03-10", "name": "Idul Fitri Day 1 (Tentative)" },
-      { "date": "2027-03-11", "name": "Idul Fitri Day 2 (Tentative)" },
-      { "date": "2027-03-26", "name": "Good Friday" },
-      { "date": "2027-03-28", "name": "Easter Sunday" },
-      { "date": "2027-05-01", "name": "International Labor Day" },
-      { "date": "2027-05-06", "name": "Ascension Day of Jesus Christ" },
-      { "date": "2027-05-17", "name": "Idul Adha (Tentative)" },
-      { "date": "2027-05-20", "name": "Waisak Day (Buddha's Anniversary)" },
-      { "date": "2027-06-01", "name": "Pancasila Day" },
-      { "date": "2027-06-06", "name": "Muharram / Islamic New Year (Tentative)" },
-      { "date": "2027-08-15", "name": "Maulid Nabi Muhammad (Tentative)" },
-      { "date": "2027-08-17", "name": "Indonesian Independence Day" },
-      { "date": "2027-12-25", "name": "Christmas Day" },
-      { "date": "2027-12-26", "name": "Isra Mi'raj 1449 H (Tentative)" }
-    ]
-  },
-  "ID_JOINT": {
-    "name": "Indonesia (Incl. Cuti Bersama)",
-    "year": 2027,
-    "holidays": [
-      { "date": "2027-01-01", "name": "New Year's Day" },
-      { "date": "2027-01-05", "name": "Isra Mi'raj of the Prophet Muhammad (Tentative)" },
-      { "date": "2027-02-05", "name": "Chinese New Year Joint Holiday (Cuti Bersama)" },
-      { "date": "2027-02-06", "name": "Chinese New Year's Day" },
-      { "date": "2027-03-08", "name": "Bali's Day of Silence (Nyepi)" },
-      { "date": "2027-03-09", "name": "Idul Fitri Joint Holiday (Cuti Bersama)" },
-      { "date": "2027-03-10", "name": "Idul Fitri Day 1 (Tentative)" },
-      { "date": "2027-03-11", "name": "Idul Fitri Day 2 (Tentative)" },
-      { "date": "2027-03-12", "name": "Idul Fitri Joint Holiday (Cuti Bersama)" },
-      { "date": "2027-03-15", "name": "Idul Fitri Joint Holiday (Cuti Bersama)" },
-      { "date": "2027-03-25", "name": "Good Friday Joint Holiday (Cuti Bersama)" },
-      { "date": "2027-03-26", "name": "Good Friday" },
-      { "date": "2027-03-28", "name": "Easter Sunday" },
-      { "date": "2027-05-01", "name": "International Labor Day" },
-      { "date": "2027-05-06", "name": "Ascension Day of Jesus Christ" },
-      { "date": "2027-05-17", "name": "Idul Adha (Tentative)" },
-      { "date": "2027-05-18", "name": "Idul Adha Joint Holiday (Cuti Bersama)" },
-      { "date": "2027-05-19", "name": "Waisak Day Joint Holiday (Cuti Bersama)" },
-      { "date": "2027-05-20", "name": "Waisak Day (Buddha's Anniversary)" },
-      { "date": "2027-06-01", "name": "Pancasila Day" },
-      { "date": "2027-06-06", "name": "Muharram / Islamic New Year (Tentative)" },
-      { "date": "2027-08-15", "name": "Maulid Nabi Muhammad (Tentative)" },
-      { "date": "2027-08-17", "name": "Indonesian Independence Day" },
-      { "date": "2027-12-24", "name": "Christmas Eve Joint Holiday (Cuti Bersama)" },
-      { "date": "2027-12-25", "name": "Christmas Day" },
-      { "date": "2027-12-26", "name": "Isra Mi'raj 1449 H (Tentative)" }
-    ]
-  },
-  "AU": {
-    "name": "Australia (National)",
-    "year": 2027,
-    "holidays": [
-      { "date": "2027-01-01", "name": "New Year's Day" },
-      { "date": "2027-01-26", "name": "Australia Day" },
-      { "date": "2027-03-26", "name": "Good Friday" },
-      { "date": "2027-03-29", "name": "Easter Monday" },
-      { "date": "2027-04-25", "name": "Anzac Day" },
-      { "date": "2027-04-26", "name": "Anzac Day (Observed)" },
-      { "date": "2027-12-25", "name": "Christmas Day" },
-      { "date": "2027-12-26", "name": "Boxing Day" },
-      { "date": "2027-12-27", "name": "Christmas Day (Observed)" },
-      { "date": "2027-12-28", "name": "Boxing Day (Observed)" }
-    ]
-  },
-  "UK": {
-    "name": "United Kingdom (England & Wales)",
-    "year": 2027,
-    "holidays": [
-      { "date": "2027-01-01", "name": "New Year's Day" },
-      { "date": "2027-03-26", "name": "Good Friday" },
-      { "date": "2027-03-29", "name": "Easter Monday" },
-      { "date": "2027-05-03", "name": "Early May Bank Holiday" },
-      { "date": "2027-05-31", "name": "Spring Bank Holiday" },
-      { "date": "2027-08-30", "name": "Summer Bank Holiday" },
-      { "date": "2027-12-27", "name": "Christmas Day (Substitute day)" },
-      { "date": "2027-12-28", "name": "Boxing Day (Substitute day)" }
-    ]
-  },
-  "US": {
-    "name": "United States (Federal)",
-    "year": 2027,
-    "holidays": [
-      { "date": "2027-01-01", "name": "New Year's Day" },
-      { "date": "2027-01-18", "name": "Martin Luther King Jr. Day" },
-      { "date": "2027-02-15", "name": "Washington's Birthday (Presidents' Day)" },
-      { "date": "2027-05-31", "name": "Memorial Day" },
-      { "date": "2027-06-18", "name": "Juneteenth National Independence Day (Observed)" },
-      { "date": "2027-07-05", "name": "Independence Day (Observed)" },
-      { "date": "2027-09-06", "name": "Labor Day" },
-      { "date": "2027-10-11", "name": "Columbus Day / Indigenous Peoples' Day" },
-      { "date": "2027-11-11", "name": "Veterans Day" },
-      { "date": "2027-11-25", "name": "Thanksgiving Day" },
-      { "date": "2027-12-24", "name": "Christmas Day (Observed)" },
-      { "date": "2027-12-31", "name": "New Year's Day 2028 (Observed)" }
-    ]
-  },
-  "CN": {
-    "name": "China (National)",
-    "year": 2027,
-    "holidays": [
-      { "date": "2027-01-01", "name": "New Year's Day" },
-      { "date": "2027-01-02", "name": "New Year's Day Holiday" },
-      { "date": "2027-01-03", "name": "New Year's Day Holiday" },
-      { "date": "2027-02-05", "name": "Spring Festival Eve" },
-      { "date": "2027-02-06", "name": "Spring Festival (Chinese New Year)" },
-      { "date": "2027-02-07", "name": "Spring Festival Holiday" },
-      { "date": "2027-02-08", "name": "Spring Festival Holiday" },
-      { "date": "2027-02-09", "name": "Spring Festival Holiday" },
-      { "date": "2027-02-10", "name": "Spring Festival Holiday" },
-      { "date": "2027-02-11", "name": "Spring Festival Holiday" },
-      { "date": "2027-02-12", "name": "Spring Festival Holiday" },
-      { "date": "2027-02-13", "name": "Spring Festival Holiday" },
-      { "date": "2027-04-03", "name": "Qingming Festival Holiday" },
-      { "date": "2027-04-04", "name": "Qingming Festival Holiday" },
-      { "date": "2027-04-05", "name": "Qingming Festival" },
-      { "date": "2027-05-01", "name": "Labor Day" },
-      { "date": "2027-05-02", "name": "Labor Day Holiday" },
-      { "date": "2027-05-03", "name": "Labor Day Holiday" },
-      { "date": "2027-05-04", "name": "Labor Day Holiday" },
-      { "date": "2027-05-05", "name": "Labor Day Holiday" },
-      { "date": "2027-06-09", "name": "Dragon Boat Festival" },
-      { "date": "2027-09-15", "name": "Mid-Autumn Festival" },
-      { "date": "2027-10-01", "name": "National Day" },
-      { "date": "2027-10-02", "name": "National Day Golden Week" },
-      { "date": "2027-10-03", "name": "National Day Golden Week" },
-      { "date": "2027-10-04", "name": "National Day Golden Week" },
-      { "date": "2027-10-05", "name": "National Day Golden Week" },
-      { "date": "2027-10-06", "name": "National Day Golden Week" },
-      { "date": "2027-10-07", "name": "National Day Golden Week" }
-    ]
-  },
-  "IN": {
-    "name": "India (Gazetted)",
-    "year": 2027,
-    "holidays": [
-      { "date": "2027-01-26", "name": "Republic Day" },
-      { "date": "2027-03-10", "name": "Id-ul-Fitr / Ramzan Id (Tentative)" },
-      { "date": "2027-03-22", "name": "Holi" },
-      { "date": "2027-03-26", "name": "Good Friday" },
-      { "date": "2027-04-15", "name": "Ram Navami" },
-      { "date": "2027-04-19", "name": "Mahavir Jayanti" },
-      { "date": "2027-05-17", "name": "Id-ul-Zuha / Bakrid (Tentative)" },
-      { "date": "2027-05-20", "name": "Buddha Purnima" },
-      { "date": "2027-06-16", "name": "Muharram / Ashura (Tentative)" },
-      { "date": "2027-08-15", "name": "Independence Day / Milad-un-Nabi (Tentative)" },
-      { "date": "2027-08-25", "name": "Janmashtami" },
-      { "date": "2027-10-02", "name": "Mahatma Gandhi's Birthday" },
-      { "date": "2027-10-09", "name": "Dussehra" },
-      { "date": "2027-10-29", "name": "Diwali / Deepavali" },
-      { "date": "2027-11-14", "name": "Guru Nanak's Birthday" },
-      { "date": "2027-12-25", "name": "Christmas Day" }
-    ]
-  },
-  "TH": {
-    "name": "Thailand (National)",
-    "year": 2027,
-    "holidays": [
-      { "date": "2027-01-01", "name": "New Year's Day" },
-      { "date": "2027-02-21", "name": "Makha Bucha Day" },
-      { "date": "2027-02-22", "name": "Makha Bucha Day (Substitute)" },
-      { "date": "2027-04-06", "name": "Chakri Memorial Day" },
-      { "date": "2027-04-13", "name": "Songkran Festival" },
-      { "date": "2027-04-14", "name": "Songkran Festival" },
-      { "date": "2027-04-15", "name": "Songkran Festival" },
-      { "date": "2027-05-01", "name": "National Labor Day" },
-      { "date": "2027-05-03", "name": "National Labor Day (Substitute)" },
-      { "date": "2027-05-04", "name": "Coronation Day" },
-      { "date": "2027-05-20", "name": "Visakha Bucha Day" },
-      { "date": "2027-06-03", "name": "Queen Suthida's Birthday" },
-      { "date": "2027-07-18", "name": "Asalha Bucha Day" },
-      { "date": "2027-07-19", "name": "Asalha Bucha Day (Substitute)" },
-      { "date": "2027-07-28", "name": "King Maha Vajiralongkorn's Birthday" },
-      { "date": "2027-08-12", "name": "Queen Mother's Birthday / Mother's Day" },
-      { "date": "2027-10-13", "name": "King Bhumibol Adulyadej Memorial Day" },
-      { "date": "2027-10-23", "name": "Chulalongkorn Memorial Day" },
-      { "date": "2027-10-25", "name": "Chulalongkorn Memorial Day (Substitute)" },
-      { "date": "2027-12-05", "name": "King Bhumibol's Birthday / National Day / Father's Day" },
-      { "date": "2027-12-06", "name": "National Day / Father's Day (Substitute)" },
-      { "date": "2027-12-10", "name": "Constitution Day" },
-      { "date": "2027-12-31", "name": "New Year's Eve" }
-    ]
-  },
-  "JP": {
-    "name": "Japan (National)",
-    "year": 2027,
-    "holidays": [
-      { "date": "2027-01-01", "name": "New Year's Day" },
-      { "date": "2027-01-11", "name": "Coming of Age Day" },
-      { "date": "2027-02-11", "name": "National Foundation Day" },
-      { "date": "2027-02-23", "name": "Emperor's Birthday" },
-      { "date": "2027-03-21", "name": "Vernal Equinox Day" },
-      { "date": "2027-03-22", "name": "Vernal Equinox Day (Substitute)" },
-      { "date": "2027-04-29", "name": "Shōwa Day" },
-      { "date": "2027-05-03", "name": "Constitution Memorial Day" },
-      { "date": "2027-05-04", "name": "Greenery Day" },
-      { "date": "2027-05-05", "name": "Children's Day" },
-      { "date": "2027-07-19", "name": "Marine Day" },
-      { "date": "2027-08-11", "name": "Mountain Day" },
-      { "date": "2027-09-20", "name": "Respect for the Aged Day" },
-      { "date": "2027-09-23", "name": "Autumnal Equinox Day" },
-      { "date": "2027-10-11", "name": "Sports Day" },
-      { "date": "2027-11-03", "name": "Culture Day" },
-      { "date": "2027-11-23", "name": "Labor Thanksgiving Day" }
-    ]
-  },
-  "KR": {
-    "name": "South Korea (National)",
-    "year": 2027,
-    "holidays": [
-      { "date": "2027-01-01", "name": "New Year's Day" },
-      { "date": "2027-02-06", "name": "Seollal (Korean New Year)" },
-      { "date": "2027-02-07", "name": "Seollal (Korean New Year)" },
-      { "date": "2027-02-08", "name": "Seollal (Korean New Year)" },
-      { "date": "2027-02-09", "name": "Seollal (Substitute)" },
-      { "date": "2027-03-01", "name": "Independence Movement Day" },
-      { "date": "2027-05-01", "name": "Labor Day" },
-      { "date": "2027-05-03", "name": "Labor Day (Substitute)" },
-      { "date": "2027-05-05", "name": "Children's Day" },
-      { "date": "2027-05-13", "name": "Buddha's Birthday" },
-      { "date": "2027-06-06", "name": "Memorial Day" },
-      { "date": "2027-07-17", "name": "Constitution Day" },
-      { "date": "2027-07-19", "name": "Constitution Day (Substitute)" },
-      { "date": "2027-08-15", "name": "Liberation Day" },
-      { "date": "2027-08-16", "name": "Liberation Day (Substitute)" },
-      { "date": "2027-09-14", "name": "Chuseok Holiday" },
-      { "date": "2027-09-15", "name": "Chuseok (Harvest Festival)" },
-      { "date": "2027-09-16", "name": "Chuseok Holiday" },
-      { "date": "2027-10-03", "name": "National Foundation Day" },
-      { "date": "2027-10-04", "name": "National Foundation Day (Substitute)" },
-      { "date": "2027-10-09", "name": "Hangul Day" },
-      { "date": "2027-10-11", "name": "Hangul Day (Substitute)" },
-      { "date": "2027-12-25", "name": "Christmas Day" },
-      { "date": "2027-12-27", "name": "Christmas Day (Substitute)" }
+      {
+        "date": "2027-01-01",
+        "name": "New Year's Day"
+      },
+      {
+        "date": "2027-02-06",
+        "name": "Chinese New Year (Day 1)"
+      },
+      {
+        "date": "2027-02-07",
+        "name": "Chinese New Year (Day 2)"
+      },
+      {
+        "date": "2027-02-08",
+        "name": "Chinese New Year Holiday off-in-lieu"
+      },
+      {
+        "date": "2027-03-10",
+        "name": "Hari Raya Puasa"
+      },
+      {
+        "date": "2027-03-26",
+        "name": "Good Friday"
+      },
+      {
+        "date": "2027-05-01",
+        "name": "Labour Day"
+      },
+      {
+        "date": "2027-05-17",
+        "name": "Hari Raya Haji"
+      },
+      {
+        "date": "2027-05-20",
+        "name": "Vesak Day"
+      },
+      {
+        "date": "2027-08-09",
+        "name": "National Day"
+      },
+      {
+        "date": "2027-10-28",
+        "name": "Deepavali"
+      },
+      {
+        "date": "2027-12-25",
+        "name": "Christmas"
+      },
+      {
+        "date": "2028-01-01",
+        "name": "New Year's Day (2028)"
+      }
     ]
   }
 }
